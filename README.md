@@ -37,27 +37,95 @@ Screenshot contract: `docs/screenshots.json`.
 
 ![Deployment connection page with a repository connected](docs/screenshots/deployment-connected-repository.png)
 
-- Deployment connection page before a repository is connected (admin, required).
-- Deployment connection page with a repository connected (admin, optional).
-- Deployment publication history (admin, optional).
-- Deployment connection dashboard widget (admin, optional).
+- Deployment connection page before a repository is connected (admin, required evidence).
+- Deployment connection page with a repository connected (admin, supplementary evidence).
+- Deployment publication history (admin, supplementary evidence).
+- Deployment connection dashboard widget (admin, supplementary evidence).
+- Deployment connection page before a repository is connected with admin sidebar menu open (admin, supplementary evidence).
 
 ## Technical Shape
 
-- Service providers: `Capell\Deployments\Providers\DeploymentsServiceProvider`.
-- Config files: `packages/deployments/config/capell-deployments.php`.
-- Migrations: `packages/deployments/database/migrations/2026_05_10_190845_01_create_deployment_connections_table.php`, `packages/deployments/database/migrations/2026_06_07_090000_02_create_deployment_publications_table.php`, `packages/deployments/database/migrations/2026_07_12_000001_create_deployment_publication_authorizations_table.php`.
-- Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
-- Filament classes: `DeploymentConnectionPage`, `DeploymentConnectionFilamentWidget`.
-- Route files: `packages/deployments/routes/oauth.php`.
-- Extension contracts: `GitProviderContract`, `PublishesComposerChanges`.
-- Events: `DeploymentPublishFailed`, `DeploymentPublishSucceeded`.
-- Actions: `AuthorizeComposerPublicationAction`, `CancelDeploymentPublicationAction`, `ConnectDeploymentAction`, `ConsumeOAuthStateAction`, `CreateOAuthStateAction`, `ValidateOAuthStateAction`, `PrepareComposerRequirementCommitAction`, `PublishComposerRequirementAction`, `RecordDeploymentPublicationAction`, `RefreshDeploymentPublicationStatusAction`, `RefreshProviderTokenAction`.
-- Data objects: `ComposerPublicationOperationData`, `ComposerRequirementData`, `OAuthConnectionData`, `PublishComposerChangeResultData`, `PullRequestData`, `RepoFile`.
-- Jobs: `RefreshDeploymentPublicationStatusJob`.
-- Manifest contributions: `admin-page: Capell\Deployments\Manifest\DeploymentsAdminPageContribution`, `dashboard-widget: Capell\Deployments\Manifest\DeploymentsDashboardFilamentWidgetContribution`, `route: Capell\Deployments\Manifest\DeploymentsRoutesContribution`.
-- Health checks: `Capell\Deployments\Health\DeploymentsHealthCheck`.
-- Blade views: `packages/deployments/resources/views/filament/pages/deployment-connection.blade.php`, `packages/deployments/resources/views/filament/widgets/deployment-connection.blade.php`.
+### Service providers
+
+- `Capell\Deployments\Providers\DeploymentsServiceProvider`
+
+### Config files
+
+- `packages/deployments/config/capell-deployments.php`
+
+### Migrations
+
+- `packages/deployments/database/migrations/2026_05_10_190845_01_create_deployment_connections_table.php`
+- `packages/deployments/database/migrations/2026_06_07_090000_02_create_deployment_publications_table.php`
+- `packages/deployments/database/migrations/2026_07_12_000001_create_deployment_publication_authorizations_table.php`
+
+### Models
+
+- `DeploymentConnection`
+- `DeploymentPublication`
+- `DeploymentPublicationAuthorization`
+
+### Filament classes
+
+- `DeploymentConnectionPage`
+- `DeploymentConnectionFilamentWidget`
+
+### Route files
+
+- `packages/deployments/routes/oauth.php`
+
+### Extension contracts
+
+- `GitProviderContract`
+- `PublishesComposerChanges`
+
+### Events
+
+- `DeploymentPublishFailed`
+- `DeploymentPublishSucceeded`
+
+### Actions
+
+- `AuthorizeComposerPublicationAction`
+- `CancelDeploymentPublicationAction`
+- `ConnectDeploymentAction`
+- `ConsumeOAuthStateAction`
+- `CreateOAuthStateAction`
+- `ValidateOAuthStateAction`
+- `PrepareComposerRequirementCommitAction`
+- `PublishComposerRequirementAction`
+- `RecordDeploymentPublicationAction`
+- `RefreshDeploymentPublicationStatusAction`
+- `RefreshProviderTokenAction`
+
+### Data objects
+
+- `ComposerPublicationOperationData`
+- `ComposerRequirementData`
+- `OAuthConnectionData`
+- `PublishComposerChangeResultData`
+- `PullRequestData`
+- `RepoFile`
+
+### Jobs
+
+- `RefreshDeploymentPublicationStatusJob`
+
+### Manifest contributions
+
+- `admin-page: Capell\Deployments\Manifest\DeploymentsAdminPageContribution`
+- `dashboard-widget: Capell\Deployments\Manifest\DeploymentsDashboardFilamentWidgetContribution`
+- `route: Capell\Deployments\Manifest\DeploymentsRoutesContribution`
+
+### Health checks
+
+- `Capell\Deployments\Health\DeploymentsHealthCheck`
+
+### Blade views
+
+- `packages/deployments/resources/views/filament/pages/deployment-connection.blade.php`
+- `packages/deployments/resources/views/filament/widgets/deployment-connection.blade.php`
+
 
 ## Data Model
 
@@ -100,8 +168,7 @@ Screenshot contract: `docs/screenshots.json`.
 ## Quick Start
 
 1. Install the package: `composer require capell-app/deployments`.
-2. Run the required setup: `php artisan migrate`.
-3. Open the Deployment connection page before a repository is connected and confirm the admin workflow loads.
+2. Open the package admin surface at `/deployments/deployment-connection` and confirm Deployments is available.
 
 ## Next Steps
 
