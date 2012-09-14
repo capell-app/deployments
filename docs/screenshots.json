@@ -4,6 +4,7 @@
     "generatedFor": "deployment-screenshot-runner",
     "requiresInstalledPackage": true,
     "outputDirectory": "packages/deployments/docs/screenshots",
+    "fixtureCommands": ["capell:deployments-screenshot-fixture"],
     "entries": [
         {
             "id": "deployment-connection-page",

@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Deployments\Actions\SeedDeploymentsScreenshotFixtureAction;
+
+function withDeploymentsScreenshotFixtureEnvironment(Closure $callback): void
+{
+    putenv('CAPELL_SCREENSHOT_FIXTURE=record-state');
+    putenv('CAPELL_SCREENSHOT_APP_PATH=' . base_path());
+
+    try {
+        $callback();
+    } finally {
+        putenv('CAPELL_SCREENSHOT_FIXTURE');
+        putenv('CAPELL_SCREENSHOT_APP_PATH');
+    }
+}
+
+it('seeds a connected repository with settled publications idempotently', function (): void {
+    withDeploymentsScreenshotFixtureEnvironment(function (): void {
+        $first = SeedDeploymentsScreenshotFixtureAction::run();
+        $second = SeedDeploymentsScreenshotFixtureAction::run();
+
+        expect($first)->toBe(['connections' => 1, 'publications' => 3])
+            ->and($second)->toBe($first);
+    });
+});
+
+it('refuses to seed outside the disposable screenshot environment', function (): void {
+    expect(fn (): array => SeedDeploymentsScreenshotFixtureAction::run())
+        ->toThrow(RuntimeException::class, 'explicit disposable local screenshot environment');
+});
+
+it('requires --force on the deployments screenshot fixture command', function (): void {
+    $this->artisan('capell:deployments-screenshot-fixture')->assertFailed();
+});

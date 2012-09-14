@@ -8,6 +8,7 @@ use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Deployments\Actions\PublishComposerRequirementAction;
+use Capell\Deployments\Console\Commands\SeedDeploymentsScreenshotFixtureCommand;
 use Capell\Deployments\Contracts\PublishesComposerChanges;
 use Capell\Deployments\Data\ComposerPublicationOperationData;
 use Capell\Deployments\Data\PublishComposerChangeResultData;
@@ -32,6 +33,7 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
             ->hasRoute('oauth')
             ->hasViews(self::$name)
             ->hasTranslations()
+            ->hasCommand(SeedDeploymentsScreenshotFixtureCommand::class)
             ->hasMigration('2026_07_12_000001_create_deployment_publication_authorizations_table');
     }
 
