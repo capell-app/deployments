@@ -7,27 +7,16 @@
     "entries": [
         {
             "id": "deployment-connection-page",
-            "title": "Deployment connection page.",
+            "title": "Deployment connection page before a repository is connected.",
             "package": "deployments",
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "DeploymentConnectionPage",
             "required": true,
-            "notes": "Capture as a user with View:DeploymentConnectionPage. The empty state only shows provider OAuth buttons; seed one active connection when the screenshot should include repository details.",
+            "notes": "Capture as a user with View:DeploymentConnectionPage. This committed capture shows the pre-connection state with GitHub, GitLab, and Bitbucket OAuth entry points.",
             "screenshotPath": "packages/deployments/docs/screenshots/deployment-connection-page.png",
-            "useCase": "An operator connects or reviews the Git provider repository used for package install pull requests."
-        },
-        {
-            "id": "deployment-connection-widget",
-            "title": "Deployment connection widget.",
-            "package": "deployments",
-            "surface": "admin",
-            "targetType": "admin-widget",
-            "target": "DeploymentConnectionWidget",
-            "required": true,
-            "notes": "Capture with one active DeploymentConnection when possible; otherwise the widget honestly shows the not-connected state.",
-            "screenshotPath": "packages/deployments/docs/screenshots/deployment-connection-widget.png",
-            "useCase": "An administrator checks from the dashboard whether package deployment publishing has an active repository connection."
+            "useCase": "An operator starts the Git provider OAuth flow used to connect the repository for package install pull requests.",
+            "darkScreenshotPath": "packages/deployments/docs/screenshots/deployment-connection-page-dark.png"
         }
     ]
 }

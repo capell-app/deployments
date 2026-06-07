@@ -1,6 +1,6 @@
 {
     "name": "capell-app/deployments",
-    "description": "Repository deployment connections and Composer publishing for Capell CMS.",
+    "description": "Connect GitHub, GitLab, or Bitbucket repositories from the Capell admin and publish composer.json changes through reviewed pull requests.",
     "type": "library",
     "license": "proprietary",
     "autoload": {

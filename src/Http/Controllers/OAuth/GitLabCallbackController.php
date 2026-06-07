@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Capell\Deployments\Http\Controllers\OAuth;
 
 use Capell\Deployments\Actions\ConnectDeploymentAction;
-use Capell\Deployments\Actions\OAuth\ValidateOAuthStateAction;
+use Capell\Deployments\Actions\OAuth\ConsumeOAuthStateAction;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Illuminate\Http\Client\ConnectionException;
@@ -20,7 +20,8 @@ final class GitLabCallbackController
     {
         abort_unless(DeploymentConnectionPage::canManageConnections(), 403);
 
-        if (ValidateOAuthStateAction::run(GitProviderType::GitLab, $request->query('state')) !== true) {
+        $connectionData = ConsumeOAuthStateAction::run(GitProviderType::GitLab, $request->query('state'));
+        if ($connectionData === null) {
             return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_invalid_state')]);
         }
 
@@ -49,6 +50,7 @@ final class GitLabCallbackController
 
         $accessToken = $tokenResponse['access_token'] ?? null;
         $refreshToken = $tokenResponse['refresh_token'] ?? null;
+        $expiresIn = $tokenResponse['expires_in'] ?? null;
         if (! is_string($accessToken) || $accessToken === '') {
             Log::warning('capell-deployments: GitLab OAuth token exchange failed', $this->redactTokenResponse($tokenResponse));
 
@@ -68,17 +70,19 @@ final class GitLabCallbackController
             return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'GitLab'])]);
         }
 
-        $username = $userResponse['username'] ?? null;
-        if (! is_string($username) || $username === '') {
+        $userId = $userResponse['id'] ?? null;
+        if (! is_int($userId) && ! is_string($userId)) {
             return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'GitLab'])]);
         }
 
         ConnectDeploymentAction::run(
             provider: GitProviderType::GitLab,
-            repoOwner: $username,
-            repoName: 'app',
+            repoOwner: $connectionData->repoOwner,
+            repoName: $connectionData->repoName,
             accessToken: $accessToken,
             refreshToken: is_string($refreshToken) ? $refreshToken : null,
+            installPolicy: $connectionData->installPolicy,
+            expiresIn: is_numeric($expiresIn) ? (int) $expiresIn : null,
         );
 
         return to_route('filament.admin.pages.deployment-connection')

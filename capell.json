@@ -6,14 +6,14 @@
     "kind": "package",
     "capellApiVersion": "^4.0",
     "version": "4.x-dev",
-    "description": "Deployments owns repository deployment connections and Composer requirement publishing for Capell CMS.",
+    "description": "Deployments lets site operators connect GitHub, GitLab, or Bitbucket repositories from the Capell admin and publish Composer requirement changes without server shell access. OAuth-backed connections store encrypted tokens, remember the repository owner/name, and let extension install flows open pull requests, auto-merge them, or make direct commits according to policy. It is the Operations bundle bridge between Marketplace installs and reviewed repository changes.",
     "product": {
         "group": "Capell Operations",
         "tier": "premium",
         "bundle": "operations"
     },
     "namespace": "Capell\\Deployments",
-    "surfaces": ["admin", "console"],
+    "surfaces": ["admin"],
     "dependencies": {
         "requires": ["capell-app/admin", "capell-app/core"],
         "supports": [],
@@ -32,7 +32,7 @@
     "database": {
         "migrations": true,
         "settings": false,
-        "requiredTables": []
+        "requiredTables": ["deployment_connections", "deployment_publications"]
     },
     "commands": {
         "install": null,
@@ -45,7 +45,7 @@
         "View:DeploymentConnectionPage",
         "Manage:DeploymentConnectionPage"
     ],
-    "capabilities": ["deployments", "deployments-admin", "deployments-console"],
+    "capabilities": ["deployments", "deployments-admin", "deployments-install-policy", "deployments-publish-history", "deployments-publish-idempotency", "deployments-token-refresh"],
     "performance": {
         "frontendRenderBudgetMs": 0,
         "adminQueryBudget": 40,
@@ -74,15 +74,25 @@
         "privateDocsRequested": true
     },
     "marketplace": {
-        "summary": "Deployments owns repository deployment connections and Composer requirement publishing for Capell CMS.",
+        "summary": "Connect a Git repository once, then install or update Capell extensions from admin workflows that publish composer.json changes as reviewed pull requests.",
         "screenshots": [
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",
-                "alt": "Deployments extension preview image",
-                "caption": "Deployments extension preview"
+                "alt": "Illustrated Deployments marketplace card showing Git-backed extension publishing",
+                "caption": "Deployments connects Capell extension installs to reviewed Git repository changes"
+            },
+            {
+                "path": "docs/screenshots/deployment-connection-page.png",
+                "alt": "Deployment Repository page showing GitHub, GitLab, and Bitbucket OAuth connect buttons",
+                "caption": "Start the Git provider OAuth flow from the Deployment Repository admin page"
+            },
+            {
+                "path": "docs/screenshots/deployment-connection-page-dark.png",
+                "alt": "Deployment Repository page in dark mode showing Git provider OAuth connect buttons",
+                "caption": "Dark-mode view of the Git provider connection entry point"
             }
         ],
-        "categories": ["admin", "console", "operations"]
+        "categories": ["admin", "operations"]
     },
     "contributionTraceability": {
         "deferredContributions": ["admin-page", "route"]
