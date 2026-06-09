@@ -4,13 +4,28 @@ declare(strict_types=1);
 
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Models\DeploymentConnection;
+use Capell\Deployments\Models\DeploymentPublication;
+use Capell\Deployments\Services\GitProvider\GitHubProvider;
+use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(CreatesAdminUser::class);
+
+function deploymentConnectionPageModelKey(Model $model): int
+{
+    $key = $model->getKey();
+
+    if (! is_int($key)) {
+        throw new RuntimeException('Expected deployment test model to have an integer key.');
+    }
+
+    return $key;
+}
 
 it('moves deployment repository connections into the deployments package', function (): void {
     expect(class_exists(DeploymentConnectionPage::class))->toBeTrue();
@@ -21,7 +36,7 @@ it('DeploymentConnectionPage class exists and has correct slug', function (): vo
 
     $property = new ReflectionProperty(DeploymentConnectionPage::class, 'slug');
 
-    expect($property->getValue())->toBe('deployment-connection');
+    expect($property->getValue())->toBe('deployments/deployment-connection');
 });
 
 it('returns a Filament compatible navigation icon', function (): void {
@@ -139,4 +154,36 @@ it('allows connection managers to disconnect active connections', function (): v
     (new DeploymentConnectionPage)->disconnect((int) $connection->getKey());
 
     expect(DeploymentConnection::query()->whereKey($connection->getKey())->exists())->toBeFalse();
+});
+
+it('allows connection managers to cancel pending pull request publications', function (): void {
+    Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
+    $provider = new FakeComposerPublisher;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['is_active' => true]);
+    $publication = DeploymentPublication::query()->create([
+        'deployment_connection_id' => $connection->id,
+        'provider' => $connection->provider,
+        'repo_owner' => $connection->repo_owner,
+        'repo_name' => $connection->repo_name,
+        'composer_package' => 'capell/cancel-me',
+        'constraint' => '^1.0',
+        'branch_name' => 'capell/add-extension-cancel-me',
+        'commit_sha' => 'commit-sha',
+        'pull_request_id' => 789,
+        'pull_request_url' => 'https://github.test/pull/789',
+        'status' => 'pending',
+        'dry_run' => false,
+        'status_checked_at' => null,
+    ]);
+
+    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+
+    (new DeploymentConnectionPage)->cancelPublication(
+        deploymentConnectionPageModelKey($connection),
+        deploymentConnectionPageModelKey($publication),
+    );
+
+    expect($publication->refresh()->status)->toBe('cancelled')
+        ->and($provider->closedPullRequestIds)->toBe([789]);
 });
