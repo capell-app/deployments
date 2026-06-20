@@ -10,7 +10,7 @@ use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Schema;
 use Override;
 
-final class DeploymentConnectionWidget extends Widget
+final class DeploymentConnectionFilamentWidget extends Widget
 {
     protected string $view = 'capell-deployments::filament.widgets.deployment-connection';
 
