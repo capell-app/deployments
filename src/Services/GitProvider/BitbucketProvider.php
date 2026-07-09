@@ -8,9 +8,11 @@ use Capell\Deployments\Actions\RefreshProviderTokenAction;
 use Capell\Deployments\Contracts\GitProviderContract;
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
 
 final class BitbucketProvider implements GitProviderContract
@@ -40,11 +42,19 @@ final class BitbucketProvider implements GitProviderContract
 
     public function getBranchCommitSha(DeploymentConnection $conn, string $branch): string
     {
-        $branchData = $this->client($conn)
-            ->retry(2, 200, throw: false)
-            ->get(sprintf('/repositories/%s/%s/refs/branches/%s', $conn->repo_owner, $conn->repo_name, $branch))
-            ->throw()
-            ->json();
+        try {
+            $branchData = $this->client($conn)
+                ->retry(2, 200, throw: false)
+                ->get(sprintf('/repositories/%s/%s/refs/branches/%s', $conn->repo_owner, $conn->repo_name, $branch))
+                ->throw()
+                ->json();
+        } catch (RequestException $exception) {
+            if ($exception->response->status() === 404) {
+                throw DeploymentBranchNotFoundException::forBranch($branch);
+            }
+
+            throw $exception;
+        }
 
         return (string) $branchData['target']['hash'];
     }

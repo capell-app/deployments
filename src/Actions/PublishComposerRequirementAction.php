@@ -11,6 +11,7 @@ use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Events\DeploymentPublishFailed;
 use Capell\Deployments\Events\DeploymentPublishSucceeded;
+use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Services\GitProvider\GitProviderFactory;
 use Capell\Deployments\Support\DeploymentPublishHookRegistry;
@@ -159,10 +160,8 @@ final class PublishComposerRequirementAction
             $provider->getBranchCommitSha($connection, $branchName);
 
             return;
-        } catch (Throwable) {
-            //
+        } catch (DeploymentBranchNotFoundException) {
+            $provider->createBranch($connection, $branchName, $provider->getBranchCommitSha($connection, $connection->default_branch));
         }
-
-        $provider->createBranch($connection, $branchName, $provider->getBranchCommitSha($connection, $connection->default_branch));
     }
 }
