@@ -270,6 +270,28 @@ it('publishes composer requirements through pull requests and enables automerge 
         ->and($provider->autoMergedPullRequestIds)->toBe([123]);
 });
 
+it('does not create a branch when branch lookup fails for reasons other than missing branch', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->failBranchLookup = true;
+
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create([
+        'install_policy' => InstallPolicy::PullRequestAutoMerge,
+    ]);
+
+    expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run(
+        new ComposerRequirementData(
+            composerName: 'capell/pr-extension',
+            versionConstraint: '^3.0',
+            label: 'PR Extension',
+        ),
+        $connection,
+    ))->toThrow(RuntimeException::class, 'Provider branch lookup failed.');
+
+    expect($provider->branches)->toBeEmpty()
+        ->and($provider->commits)->toBeEmpty();
+});
+
 it('leaves auto merge disabled when pull request health gates are not passing', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->deployStatus = 'pending';

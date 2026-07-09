@@ -7,6 +7,7 @@ namespace Capell\Deployments\Tests\Fixtures\Autoload;
 use Capell\Deployments\Contracts\GitProviderContract;
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use RuntimeException;
 
@@ -31,6 +32,8 @@ final class FakeComposerPublisher implements GitProviderContract
 
     public ?PullRequestData $existingPullRequest = null;
 
+    public bool $failBranchLookup = false;
+
     public function getFile(DeploymentConnection $conn, string $path): RepoFile
     {
         return new RepoFile(
@@ -42,7 +45,13 @@ final class FakeComposerPublisher implements GitProviderContract
 
     public function getBranchCommitSha(DeploymentConnection $conn, string $branch): string
     {
-        throw_if($branch !== $conn->default_branch && collect($this->branches)->doesntContain('branch', $branch), RuntimeException::class, 'Branch does not exist.');
+        if ($this->failBranchLookup && $branch !== $conn->default_branch) {
+            throw new RuntimeException('Provider branch lookup failed.');
+        }
+
+        if ($branch !== $conn->default_branch && collect($this->branches)->doesntContain('branch', $branch)) {
+            throw DeploymentBranchNotFoundException::forBranch($branch);
+        }
 
         return 'branch-commit-sha';
     }
