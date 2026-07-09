@@ -10,15 +10,12 @@ use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
 use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
-use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
 
-final class BitbucketProvider implements GitProviderContract
+final class BitbucketProvider extends AbstractGitProvider implements GitProviderContract
 {
-    public function __construct(private readonly Factory $http) {}
-
     public function getFile(DeploymentConnection $conn, string $path): RepoFile
     {
         $content = $this->client($conn)
@@ -207,17 +204,6 @@ final class BitbucketProvider implements GitProviderContract
             ->connectTimeout(5);
     }
 
-    private function httpTimeout(): int
-    {
-        $timeout = config('capell-deployments.http_timeout', 10);
-
-        if (is_numeric($timeout)) {
-            return max(1, (int) $timeout);
-        }
-
-        return 10;
-    }
-
     /** @param array<string, mixed> $response */
     private function pullRequestDataFromResponse(array $response): PullRequestData
     {
@@ -230,45 +216,5 @@ final class BitbucketProvider implements GitProviderContract
             headSha: $response['source']['commit']['hash'],
             merged: $response['state'] === 'MERGED',
         );
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function responseMap(mixed $response): array
-    {
-        if (! is_array($response)) {
-            return [];
-        }
-
-        $map = [];
-
-        foreach ($response as $key => $value) {
-            if (is_string($key)) {
-                $map[$key] = $value;
-            }
-        }
-
-        return $map;
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function responseList(mixed $response): array
-    {
-        if (! is_array($response)) {
-            return [];
-        }
-
-        $items = [];
-
-        foreach ($response as $item) {
-            if (is_array($item)) {
-                $items[] = $this->responseMap($item);
-            }
-        }
-
-        return $items;
     }
 }
