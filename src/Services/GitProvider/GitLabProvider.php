@@ -8,9 +8,11 @@ use Capell\Deployments\Actions\RefreshProviderTokenAction;
 use Capell\Deployments\Contracts\GitProviderContract;
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 
 final class GitLabProvider implements GitProviderContract
 {
@@ -45,10 +47,18 @@ final class GitLabProvider implements GitProviderContract
         $encodedProject = urlencode($conn->repoCoordinate());
         $encodedBranch = rawurlencode($branch);
 
-        $response = $this->client($conn, retry: true)
-            ->get(sprintf('/projects/%s/repository/branches/%s', $encodedProject, $encodedBranch))
-            ->throw()
-            ->json();
+        try {
+            $response = $this->client($conn, retry: true)
+                ->get(sprintf('/projects/%s/repository/branches/%s', $encodedProject, $encodedBranch))
+                ->throw()
+                ->json();
+        } catch (RequestException $exception) {
+            if ($exception->response->status() === 404) {
+                throw DeploymentBranchNotFoundException::forBranch($branch);
+            }
+
+            throw $exception;
+        }
 
         return (string) $response['commit']['id'];
     }

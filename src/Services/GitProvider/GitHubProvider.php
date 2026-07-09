@@ -7,9 +7,11 @@ namespace Capell\Deployments\Services\GitProvider;
 use Capell\Deployments\Contracts\GitProviderContract;
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use RuntimeException;
 
 final class GitHubProvider implements GitProviderContract
@@ -36,11 +38,19 @@ final class GitHubProvider implements GitProviderContract
 
     public function getBranchCommitSha(DeploymentConnection $conn, string $branch): string
     {
-        $branchData = $this->client($conn)
-            ->retry(2, 200, throw: false)
-            ->get(sprintf('/repos/%s/%s/branches/%s', $conn->repo_owner, $conn->repo_name, $branch))
-            ->throw()
-            ->json();
+        try {
+            $branchData = $this->client($conn)
+                ->retry(2, 200, throw: false)
+                ->get(sprintf('/repos/%s/%s/branches/%s', $conn->repo_owner, $conn->repo_name, $branch))
+                ->throw()
+                ->json();
+        } catch (RequestException $exception) {
+            if ($exception->response->status() === 404) {
+                throw DeploymentBranchNotFoundException::forBranch($branch);
+            }
+
+            throw $exception;
+        }
 
         return (string) $branchData['commit']['sha'];
     }

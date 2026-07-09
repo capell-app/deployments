@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Deployments\Casts;
 
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
 
@@ -17,7 +18,11 @@ final class EncryptedString implements CastsAttributes
             return null;
         }
 
-        return Crypt::decryptString((string) $value);
+        try {
+            return Crypt::decryptString((string) $value);
+        } catch (DecryptException) {
+            return null;
+        }
     }
 
     public function set(Model $model, string $key, mixed $value, array $attributes): ?string

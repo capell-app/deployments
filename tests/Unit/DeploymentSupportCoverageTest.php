@@ -49,7 +49,8 @@ it('encrypts and decrypts nullable deployment strings', function (): void {
     expect($encrypted)->not->toBe('secret-token')
         ->and($cast->get($model, 'token', $encrypted, []))->toBe('secret-token')
         ->and($cast->set($model, 'token', null, []))->toBeNull()
-        ->and($cast->get($model, 'token', null, []))->toBeNull();
+        ->and($cast->get($model, 'token', null, []))->toBeNull()
+        ->and($cast->get($model, 'token', 'not-a-valid-encrypted-payload', []))->toBeNull();
 });
 
 it('creates and consumes provider oauth state once', function (): void {
