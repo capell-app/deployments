@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'enabled' => env('CAPELL_DEPLOYMENTS_ENABLED', true),
     'http_timeout' => env('CAPELL_DEPLOYMENTS_HTTP_TIMEOUT', 10),
+    'allowed_repository_hosts' => [
+        'github.com',
+        'gitlab.com',
+        'bitbucket.org',
+    ],
     'oauth' => [
         'github' => [
             'client_id' => env('CAPELL_GITHUB_CLIENT_ID'),

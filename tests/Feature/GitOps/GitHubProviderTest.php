@@ -165,7 +165,7 @@ it('commits files to an existing GitHub branch using git objects', function (): 
     ]);
 
     Http::fake([
-        'api.github.com/repos/acme/app/branches/4.x' => Http::response([
+        'api.github.com/repos/acme/app/branches/main' => Http::response([
             'commit' => [
                 'sha' => 'latest-sha',
                 'commit' => ['tree' => ['sha' => 'tree-sha']],
@@ -176,10 +176,10 @@ it('commits files to an existing GitHub branch using git objects', function (): 
             ->push(['sha' => 'blob-two']),
         'api.github.com/repos/acme/app/git/trees' => Http::response(['sha' => 'new-tree-sha']),
         'api.github.com/repos/acme/app/git/commits' => Http::response(['sha' => 'new-commit-sha']),
-        'api.github.com/repos/acme/app/git/refs/heads/4.x' => Http::response([], 200),
+        'api.github.com/repos/acme/app/git/refs/heads/main' => Http::response([], 200),
     ]);
 
-    $commitSha = resolve(GitHubProvider::class)->commitFiles($conn, '4.x', 'Install package', [
+    $commitSha = resolve(GitHubProvider::class)->commitFiles($conn, 'main', 'Install package', [
         new RepoFile('composer.json', '{"require":{}}'),
         new RepoFile('composer.lock', '{}'),
     ]);

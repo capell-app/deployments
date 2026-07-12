@@ -9,7 +9,7 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Deployments\Actions\PublishComposerRequirementAction;
 use Capell\Deployments\Contracts\PublishesComposerChanges;
-use Capell\Deployments\Data\ComposerRequirementData;
+use Capell\Deployments\Data\ComposerPublicationOperationData;
 use Capell\Deployments\Data\PublishComposerChangeResultData;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Filament\Widgets\DeploymentConnectionFilamentWidget;
@@ -31,7 +31,8 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
             ->hasConfigFile()
             ->hasRoute('oauth')
             ->hasViews(self::$name)
-            ->hasTranslations();
+            ->hasTranslations()
+            ->hasMigration('2026_07_12_000001_create_deployment_publication_authorizations_table');
     }
 
     public function registeringPackage(): void
@@ -40,7 +41,7 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->bind(PublishesComposerChanges::class, fn (): object => new class implements PublishesComposerChanges
         {
-            public function publish(ComposerRequirementData $requirement): PublishComposerChangeResultData
+            public function publish(ComposerPublicationOperationData $operation): PublishComposerChangeResultData
             {
                 $connections = DeploymentConnection::query()
                     ->where('is_active', true)
@@ -51,7 +52,7 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
 
                 $connection = $connections->firstOrFail();
 
-                return PublishComposerRequirementAction::run($requirement, $connection);
+                return PublishComposerRequirementAction::run($operation, $connection);
             }
         });
 
