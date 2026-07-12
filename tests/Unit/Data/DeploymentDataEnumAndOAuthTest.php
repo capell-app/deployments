@@ -92,7 +92,7 @@ it('rejects missing mismatched or wrong-provider OAuth states', function (): voi
 });
 
 it('defines deployment enum labels and health metadata', function (): void {
-    expect(DeploymentsHealthCheck::compatibleCapellApiVersion())->toBe('^0.0')
+    expect(DeploymentsHealthCheck::compatibleCapellApiVersion())->toBe('^4.0')
         ->and(GitProviderType::GitHub->getLabel())->toBe('GitHub')
         ->and(GitProviderType::GitLab->getLabel())->toBe('GitLab')
         ->and(GitProviderType::Bitbucket->getLabel())->toBe('Bitbucket')
