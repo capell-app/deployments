@@ -88,9 +88,9 @@ it('declares shipped deployments contributions and no longer defers them', funct
         ->and(class_implements(DeploymentsRoutesContribution::class))->toContain(RegistersExtensionRoute::class)
         ->and(class_implements(DeploymentsDashboardFilamentWidgetContribution::class))->toContain(ExtensionContribution::class)
         ->and(class_implements(DeploymentsDashboardFilamentWidgetContribution::class))->toContain(RegistersExtensionFilamentWidget::class)
-        ->and(DeploymentsAdminPageContribution::compatibleCapellApiVersion())->toBe('^4.0')
-        ->and(DeploymentsRoutesContribution::compatibleCapellApiVersion())->toBe('^4.0')
-        ->and(DeploymentsDashboardFilamentWidgetContribution::compatibleCapellApiVersion())->toBe('^4.0');
+        ->and(DeploymentsAdminPageContribution::compatibleCapellApiVersion())->toBe('^0.0')
+        ->and(DeploymentsRoutesContribution::compatibleCapellApiVersion())->toBe('^0.0')
+        ->and(DeploymentsDashboardFilamentWidgetContribution::compatibleCapellApiVersion())->toBe('^0.0');
 });
 
 it('describes authenticated oauth routes and all deployments http clients', function (): void {

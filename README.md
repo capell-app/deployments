@@ -2,7 +2,7 @@
 
 <!-- prettier-ignore-start -->
 
-## What This Extension Adds
+## What This Plugin Adds
 
 Deployments is an **Available**, **Schema-owning** Capell package in the **Capell Operations** product group. It ships as `capell-app/deployments` and extends these surfaces: admin.
 
@@ -29,7 +29,12 @@ Status details:
 
 Screenshot contract: `docs/screenshots.json`.
 
+![Deployment connection page before a repository is connected](docs/screenshots/deployment-connection-page.png)
+
 - Deployment connection page before a repository is connected (admin, required).
+- Deployment connection page with a repository connected (admin, optional).
+- Deployment publication history (admin, optional).
+- Deployment connection dashboard widget (admin, optional).
 
 ## Technical Shape
 

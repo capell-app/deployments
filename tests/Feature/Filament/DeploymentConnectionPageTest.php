@@ -167,7 +167,7 @@ it('allows connection managers to cancel pending pull request publications', fun
         'repo_owner' => $connection->repo_owner,
         'repo_name' => $connection->repo_name,
         'composer_package' => 'capell/cancel-me',
-        'constraint' => '^1.0',
+        'constraint' => '^0.0',
         'branch_name' => 'capell/add-extension-cancel-me',
         'commit_sha' => 'commit-sha',
         'pull_request_id' => 789,
