@@ -140,12 +140,12 @@ it('commits files to an existing Bitbucket branch', function (): void {
 
     Http::fake([
         'api.bitbucket.org/2.0/repositories/acme/app/src' => Http::response([], 201),
-        'api.bitbucket.org/2.0/repositories/acme/app/refs/branches/4.x' => Http::response([
+        'api.bitbucket.org/2.0/repositories/acme/app/refs/branches/main' => Http::response([
             'target' => ['hash' => 'new-commit-sha'],
         ]),
     ]);
 
-    $commitSha = resolve(BitbucketProvider::class)->commitFiles($conn, '4.x', 'Install package', [
+    $commitSha = resolve(BitbucketProvider::class)->commitFiles($conn, 'main', 'Install package', [
         new RepoFile('composer.json', '{"require":{}}'),
     ]);
 

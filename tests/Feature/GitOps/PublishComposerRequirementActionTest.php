@@ -51,7 +51,7 @@ it('publishes composer requirements directly when the connection uses direct com
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
         'install_policy' => InstallPolicy::DirectCommit,
-        'default_branch' => '4.x',
+        'default_branch' => 'main',
     ]);
 
     $result = PublishComposerRequirementAction::run(
@@ -65,7 +65,7 @@ it('publishes composer requirements directly when the connection uses direct com
     expect($result->commitSha)->toBe('commit-sha')
         ->and($result->pullRequestUrl)->toBeNull()
         ->and($provider->commits)->toHaveCount(1)
-        ->and($provider->commits[0]['branch'])->toBe('4.x')
+        ->and($provider->commits[0]['branch'])->toBe('main')
         ->and($provider->commits[0]['message'])->toBe('Add extension capell/direct-extension');
 });
 
@@ -76,7 +76,7 @@ it('emits a deployment publish succeeded event after recording a publish result'
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
         'install_policy' => InstallPolicy::DirectCommit,
-        'default_branch' => '4.x',
+        'default_branch' => 'main',
     ]);
     $requirement = new ComposerRequirementData(
         composerName: 'capell/evented-extension',
@@ -100,7 +100,7 @@ it('runs deployment publish hooks around successful publishes', function (): voi
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
         'install_policy' => InstallPolicy::DirectCommit,
-        'default_branch' => '4.x',
+        'default_branch' => 'main',
     ]);
     $requirement = new ComposerRequirementData(
         composerName: 'capell/hooked-extension',
@@ -186,7 +186,7 @@ it('emits a deployment publish failed event before rethrowing provider failures'
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
         'install_policy' => InstallPolicy::DirectCommit,
-        'default_branch' => '4.x',
+        'default_branch' => 'main',
     ]);
     $requirement = new ComposerRequirementData(
         composerName: 'capell/failing-extension',
@@ -224,7 +224,7 @@ it('dry runs direct composer requirement publishes without committing to the def
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
         'install_policy' => InstallPolicy::DirectCommit,
-        'default_branch' => '4.x',
+        'default_branch' => 'main',
     ]);
 
     $result = PublishComposerRequirementAction::run(
