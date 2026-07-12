@@ -21,4 +21,4 @@ All notable changes to `capell-app/deployments` will be documented in this file.
 - Promoted the two real connection-page screenshots (light and dark) into `marketplace.screenshots`.
 - Dropped the unbacked `console` surface and `deployments-console` capability from the manifest, as no console command ships in this package.
 
-- Prepared package metadata and documentation for ongoing Capell 4.x package work.
+- Prepared package metadata and documentation for ongoing Capell 0.0.x package work.

@@ -30,7 +30,7 @@ it('maps deployment data objects', function (): void {
         url: 'https://github.com/capell/app/pull/42',
         state: 'open',
         headBranch: 'capell-deployments/add-example',
-        baseBranch: '4.x',
+        baseBranch: 'main',
         headSha: 'abc123',
         merged: false,
     );
@@ -50,7 +50,7 @@ it('maps deployment data objects', function (): void {
             'sha' => 'abc123',
         ])
         ->and($pullRequest->headBranch)->toBe('capell-deployments/add-example')
-        ->and($pullRequest->baseBranch)->toBe('4.x')
+        ->and($pullRequest->baseBranch)->toBe('main')
         ->and($result->provider)->toBe(GitProviderType::GitHub)
         ->and($result->pullRequestId)->toBe(42);
 });
@@ -92,7 +92,7 @@ it('rejects missing mismatched or wrong-provider OAuth states', function (): voi
 });
 
 it('defines deployment enum labels and health metadata', function (): void {
-    expect(DeploymentsHealthCheck::compatibleCapellApiVersion())->toBe('^4.0')
+    expect(DeploymentsHealthCheck::compatibleCapellApiVersion())->toBe('^0.0')
         ->and(GitProviderType::GitHub->getLabel())->toBe('GitHub')
         ->and(GitProviderType::GitLab->getLabel())->toBe('GitLab')
         ->and(GitProviderType::Bitbucket->getLabel())->toBe('Bitbucket')
