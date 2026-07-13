@@ -59,7 +59,11 @@
     "database": {
         "migrations": true,
         "settings": false,
-        "requiredTables": ["deployment_connections", "deployment_publications"]
+        "requiredTables": [
+            "deployment_connections",
+            "deployment_publications",
+            "deployment_publication_authorizations"
+        ]
     },
     "commands": {
         "install": null,

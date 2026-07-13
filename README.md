@@ -53,7 +53,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 ## Data Model
 
-- Required tables: `deployment_connections`, `deployment_publications`.
+- Required tables: `deployment_connections`, `deployment_publications`, `deployment_publication_authorizations`.
 - Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
 - Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
