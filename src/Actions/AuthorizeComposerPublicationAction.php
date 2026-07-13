@@ -20,11 +20,16 @@ final class AuthorizeComposerPublicationAction
         $actor = auth()->user();
         throw_unless($actor instanceof Authenticatable && $actor->can('Manage:DeploymentConnectionPage'), AuthorizationException::class);
 
-        $actorId = (string) $actor->getAuthIdentifier();
+        $actorIdentifier = $actor->getAuthIdentifier();
+        $applicationKey = config('app.key');
+
+        throw_unless(is_int($actorIdentifier) || is_string($actorIdentifier), AuthorizationException::class);
+        throw_unless(is_string($applicationKey), AuthorizationException::class);
+        $actorId = (string) $actorIdentifier;
         $proof = hash_hmac('sha256', implode("\n", [
             $operationId, $actorId, $requirement->composerName, $requirement->versionConstraint,
             $requirement->repositoryUrl ?? '',
-        ]), (string) config('app.key'));
+        ]), $applicationKey);
 
         DeploymentPublicationAuthorization::query()->create([
             'operation_id' => $operationId,

@@ -49,7 +49,9 @@ final class PrepareComposerRequirementCommitAction
             }
         }
 
-        $composer['require'][$requirement->composerName] = $requirement->versionConstraint;
+        $requirements = is_array($composer) && is_array($composer['require'] ?? null) ? $composer['require'] : [];
+        $requirements[$requirement->composerName] = $requirement->versionConstraint;
+        $composer['require'] = $requirements;
 
         return new RepoFile(
             path: 'composer.json',
