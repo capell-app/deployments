@@ -16,12 +16,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 it('keeps deployment git payloads as typed data', function (): void {
-    $requirement = new ComposerRequirementData('capell-app/search', '^4.0', 'https://example.test/repo.git', 'Search');
+    $requirement = new ComposerRequirementData('capell-app/search', '^1.0', 'https://example.test/repo.git', 'Search');
     $result = new PublishComposerChangeResultData(GitProviderType::GitHub, 'https://github.test/pr/1', 'abc123', 1);
     $pullRequest = new PullRequestData(1, 'https://github.test/pr/1', 'open', 'feature/search', 'main', 'abc123', false);
     $repoFile = new RepoFile('composer.json', '{}', 'sha-1');
 
-    expect($requirement->versionConstraint)->toBe('^4.0')
+    expect($requirement->versionConstraint)->toBe('^1.0')
         ->and($result->provider)->toBe(GitProviderType::GitHub)
         ->and($pullRequest->headBranch)->toBe('feature/search')
         ->and($repoFile->sha)->toBe('sha-1');
