@@ -2,7 +2,7 @@
 
 <!-- prettier-ignore-start -->
 
-## What This Extension Adds
+## What This Plugin Adds
 
 Deployments is an **Available**, **Schema-owning** Capell package in the **Capell Operations** product group. It ships as `capell-app/deployments` and extends these surfaces: admin.
 
@@ -30,18 +30,21 @@ Status details:
 Screenshot contract: `docs/screenshots.json`.
 
 - Deployment connection page before a repository is connected (admin, required).
+- Deployment connection page with a repository connected (admin, optional).
+- Deployment publication history (admin, optional).
+- Deployment connection dashboard widget (admin, optional).
 
 ## Technical Shape
 
 - Service providers: `Capell\Deployments\Providers\DeploymentsServiceProvider`.
 - Config files: `packages/deployments/config/capell-deployments.php`.
-- Migrations: `packages/deployments/database/migrations/2026_05_10_190845_01_create_deployment_connections_table.php`, `packages/deployments/database/migrations/2026_06_07_090000_02_create_deployment_publications_table.php`.
-- Models: `DeploymentConnection`, `DeploymentPublication`.
+- Migrations: `packages/deployments/database/migrations/2026_05_10_190845_01_create_deployment_connections_table.php`, `packages/deployments/database/migrations/2026_06_07_090000_02_create_deployment_publications_table.php`, `packages/deployments/database/migrations/2026_07_12_000001_create_deployment_publication_authorizations_table.php`.
+- Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
 - Filament classes: `DeploymentConnectionPage`, `DeploymentConnectionFilamentWidget`.
 - Route files: `packages/deployments/routes/oauth.php`.
 - Events: `DeploymentPublishFailed`, `DeploymentPublishSucceeded`.
-- Actions: `CancelDeploymentPublicationAction`, `ConnectDeploymentAction`, `ConsumeOAuthStateAction`, `CreateOAuthStateAction`, `ValidateOAuthStateAction`, `PrepareComposerRequirementCommitAction`, `PublishComposerRequirementAction`, `RecordDeploymentPublicationAction`, `RefreshDeploymentPublicationStatusAction`, `RefreshProviderTokenAction`.
-- Data objects: `ComposerRequirementData`, `OAuthConnectionData`, `PublishComposerChangeResultData`, `PullRequestData`, `RepoFile`.
+- Actions: `AuthorizeComposerPublicationAction`, `CancelDeploymentPublicationAction`, `ConnectDeploymentAction`, `ConsumeOAuthStateAction`, `CreateOAuthStateAction`, `ValidateOAuthStateAction`, `PrepareComposerRequirementCommitAction`, `PublishComposerRequirementAction`, `RecordDeploymentPublicationAction`, `RefreshDeploymentPublicationStatusAction`, `RefreshProviderTokenAction`.
+- Data objects: `ComposerPublicationOperationData`, `ComposerRequirementData`, `OAuthConnectionData`, `PublishComposerChangeResultData`, `PullRequestData`, `RepoFile`.
 - Manifest contributions: `admin-page: Capell\Deployments\Manifest\DeploymentsAdminPageContribution`, `dashboard-widget: Capell\Deployments\Manifest\DeploymentsDashboardFilamentWidgetContribution`, `route: Capell\Deployments\Manifest\DeploymentsRoutesContribution`.
 - Health checks: `Capell\Deployments\Health\DeploymentsHealthCheck`.
 - Blade views: `packages/deployments/resources/views/filament/pages/deployment-connection.blade.php`, `packages/deployments/resources/views/filament/widgets/deployment-connection.blade.php`.
@@ -49,8 +52,8 @@ Screenshot contract: `docs/screenshots.json`.
 ## Data Model
 
 - Required tables: `deployment_connections`, `deployment_publications`.
-- Models: `DeploymentConnection`, `DeploymentPublication`.
-- Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`.
+- Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
+- Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: Docs gap unless the package has an explicit pruning command, retention setting, or tested cascade path.
 
