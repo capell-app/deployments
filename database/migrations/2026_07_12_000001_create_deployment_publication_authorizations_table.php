@@ -18,9 +18,9 @@ return new class extends Migration
             $table->string('constraint');
             $table->text('repository_url')->nullable();
             $table->string('authorization_proof', 64);
-            $table->timestamp('authorized_at');
-            $table->timestamp('expires_at')->index();
-            $table->timestamp('consumed_at')->nullable();
+            $table->dateTime('authorized_at');
+            $table->dateTime('expires_at')->index();
+            $table->dateTime('consumed_at')->nullable();
             $table->timestamps();
         });
     }
