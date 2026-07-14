@@ -66,7 +66,7 @@ final class PublishComposerRequirementAction
             throw_unless(
                 $authorization instanceof DeploymentPublicationAuthorization
                 && $authorization->consumed_at === null
-                && $authorization->expires_at?->isFuture() === true
+                && $authorization->expires_at->isFuture()
                 && hash_equals((string) $authorization->authorization_proof, $operation->authorizationProof)
                 && (string) $authorization->actor_id === $operation->actorId
                 && (string) $authorization->composer_package === $operation->requirement->composerName
