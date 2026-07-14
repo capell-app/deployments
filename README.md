@@ -6,9 +6,11 @@
 
 Deployments is an **Available**, **Schema-owning** Capell package in the **Capell Operations** product group. It ships as `capell-app/deployments` and extends these surfaces: admin.
 
-Deployments lets site operators connect GitHub, GitLab, or Bitbucket repositories from the Capell admin and publish Composer requirement changes without server shell access. OAuth-backed connections store encrypted tokens, remember the repository owner/name, and let extension install flows open pull requests, auto-merge them, or make direct commits according to policy. It is the Operations bundle bridge between Marketplace installs and reviewed repository changes.
+Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes authorized Composer requirement changes through the selected repository policy.
 
-After install, admins get package-owned management or reporting surfaces inside Capell.
+Operators connect and verify the repository, review publication history, and see connection health from the admin page and system health widget.
+
+Evidence: [`capell.json`](capell.json), [`routes/oauth.php`](routes/oauth.php), [`src/Services/GitProvider/GitProviderFactory.php`](src/Services/GitProvider/GitProviderFactory.php), [`src/Actions/PublishComposerRequirementAction.php`](src/Actions/PublishComposerRequirementAction.php), [`docs/overview.admin.md`](docs/overview.admin.md), [`docs/screenshots.json`](docs/screenshots.json), [`src/Filament/Pages/DeploymentConnectionPage.php`](src/Filament/Pages/DeploymentConnectionPage.php), [`tests/Feature/Filament/DeploymentConnectionPageTest.php`](tests/Feature/Filament/DeploymentConnectionPageTest.php).
 
 Status details:
 
@@ -21,9 +23,11 @@ Status details:
 
 ## Why It Matters
 
-**For developers:** The package gives developers package-owned service providers, Actions, Data objects, models, Laravel routes, Filament classes, and Blade views instead of pushing this behaviour into core or application code.
+**For developers:** Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behavior behind a common contract.
 
-**For teams:** Connect a Git repository once, then install or update Capell extensions from admin workflows that publish composer.json changes as reviewed pull requests.
+**For teams:** Extension changes can follow a reviewed pull request, merge, or direct commit policy without requiring an operator to use the server shell.
+
+Evidence: [`src/Contracts/GitProviderContract.php`](src/Contracts/GitProviderContract.php), [`src/Actions/OAuth/ValidateOAuthStateAction.php`](src/Actions/OAuth/ValidateOAuthStateAction.php), [`src/Data/ComposerPublicationOperationData.php`](src/Data/ComposerPublicationOperationData.php), [`tests/Unit/Services/GitProviderFactoryTest.php`](tests/Unit/Services/GitProviderFactoryTest.php), [`docs/admin-guide.md`](docs/admin-guide.md), [`src/Enums/InstallPolicy.php`](src/Enums/InstallPolicy.php), [`src/Actions/AuthorizeComposerPublicationAction.php`](src/Actions/AuthorizeComposerPublicationAction.php), [`tests/Feature/GitOps/PublishComposerRequirementActionTest.php`](tests/Feature/GitOps/PublishComposerRequirementActionTest.php).
 
 ## Screens And Workflow
 
@@ -44,6 +48,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
 - Filament classes: `DeploymentConnectionPage`, `DeploymentConnectionFilamentWidget`.
 - Route files: `packages/deployments/routes/oauth.php`.
+- Extension contracts: `GitProviderContract`, `PublishesComposerChanges`.
 - Events: `DeploymentPublishFailed`, `DeploymentPublishSucceeded`.
 - Actions: `AuthorizeComposerPublicationAction`, `CancelDeploymentPublicationAction`, `ConnectDeploymentAction`, `ConsumeOAuthStateAction`, `CreateOAuthStateAction`, `ValidateOAuthStateAction`, `PrepareComposerRequirementCommitAction`, `PublishComposerRequirementAction`, `RecordDeploymentPublicationAction`, `RefreshDeploymentPublicationStatusAction`, `RefreshProviderTokenAction`.
 - Data objects: `ComposerPublicationOperationData`, `ComposerRequirementData`, `OAuthConnectionData`, `PublishComposerChangeResultData`, `PullRequestData`, `RepoFile`.
@@ -57,24 +62,28 @@ Screenshot contract: `docs/screenshots.json`.
 - Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
 - Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
-- Deletion/retention behaviour: Docs gap unless the package has an explicit pruning command, retention setting, or tested cascade path.
+- Deletion/retention behaviour: migrations declare cascade-on-delete relationships; no timed pruning or retention schedule is declared in `capell.json`.
 
 ## Install Impact
 
-- Admin navigation: adds package-owned Filament classes when registered.
+- Required packages: `capell-app/admin`, `capell-app/core`.
+- Admin navigation: declares `admin-page: DeploymentsAdminPageContribution`; each Filament page or resource controls its own navigation visibility.
+- Admin/editor extensions: `dashboard-widget: DeploymentsDashboardFilamentWidgetContribution`.
 - Permissions: `View:DeploymentConnectionPage`, `Manage:DeploymentConnectionPage`.
-- Public routes: route files exist and must be reviewed before public enablement.
+- Public routes: loads `routes/oauth.php`; registers `DeploymentsRoutesContribution`.
 - Database changes: package migrations are declared.
+- Config: `config/capell-deployments.php`.
 - Settings: no package settings declared.
-- Queues or schedules: none detected in standard package paths.
+- Queues or schedules: none declared.
 - Cache tags: none declared.
 - Commands: none declared.
 
 ## Common Pitfalls
 
+- Keep required Capell packages on compatible v4 releases: `capell-app/admin`, `capell-app/core`.
 - Run migrations before opening package resources or public routes.
-- Review route middleware, throttling, signed URLs, and public-output safety before exposing routes.
-- Keep `composer.json`, `composer.local.json`, `capell.json`, docs, screenshots, and tests aligned when the package surface changes.
+- Review package configuration before production-like verification: `config/capell-deployments.php`.
+- Review middleware, throttling, signatures, and public-output safety in `routes/oauth.php` before exposing routes.
 
 ## Troubleshooting
 
@@ -88,12 +97,15 @@ Screenshot contract: `docs/screenshots.json`.
 
 1. Install the package: `composer require capell-app/deployments`.
 2. Run the required setup: `php artisan migrate`.
-3. Open the related Capell admin surface and verify Deployments appears.
+3. Open the Deployment connection page before a repository is connected and confirm the admin workflow loads.
 
 ## Next Steps
 
 - [Package docs](docs/README.md)
 - [Overview](docs/overview.md)
+- [Admin guide](docs/admin-guide.md)
+- Configuration files: [`config/capell-deployments.php`](config/capell-deployments.php).
+- [Troubleshooting](#troubleshooting)
 - [Screenshot contract](docs/screenshots.json)
 - [Marketplace assets](docs/assets/marketplace/)
 - [Capell content language plan](../../docs/CONTENT_LANGUAGE_PLAN.md)
