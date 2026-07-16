@@ -12,14 +12,16 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * @method static DeploymentConnection run(DeploymentConnection $connection)
  */
 final class RefreshProviderTokenAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(DeploymentConnection $connection): DeploymentConnection
     {

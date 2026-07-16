@@ -9,11 +9,13 @@ use Capell\Deployments\Data\ComposerRequirementData;
 use Capell\Deployments\Models\DeploymentPublicationAuthorization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class AuthorizeComposerPublicationAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(string $operationId, ComposerRequirementData $requirement): ComposerPublicationOperationData
     {

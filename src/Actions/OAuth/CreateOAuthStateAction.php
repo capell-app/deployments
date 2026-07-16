@@ -7,11 +7,13 @@ namespace Capell\Deployments\Actions\OAuth;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
 use Illuminate\Support\Str;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class CreateOAuthStateAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(
         GitProviderType $provider,

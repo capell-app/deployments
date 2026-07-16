@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Capell\Deployments\Actions\OAuth;
 
 use Capell\Deployments\Enums\GitProviderType;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class ValidateOAuthStateAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(GitProviderType $provider, mixed $state): bool
     {

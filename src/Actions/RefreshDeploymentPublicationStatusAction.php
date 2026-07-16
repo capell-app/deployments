@@ -7,14 +7,16 @@ namespace Capell\Deployments\Actions;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Capell\Deployments\Services\GitProvider\GitProviderFactory;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * @method static DeploymentPublication run(DeploymentPublication $publication, DeploymentConnection $connection)
  */
 final class RefreshDeploymentPublicationStatusAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function __construct(private readonly GitProviderFactory $factory) {}
 

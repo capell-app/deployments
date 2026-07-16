@@ -8,12 +8,14 @@ use Capell\Deployments\Data\ComposerRequirementData;
 use Capell\Deployments\Data\RepoFile;
 use Composer\Semver\VersionParser;
 use InvalidArgumentException;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 final class PrepareComposerRequirementCommitAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(ComposerRequirementData $requirement, RepoFile $composerJson): RepoFile
     {

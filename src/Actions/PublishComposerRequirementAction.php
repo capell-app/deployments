@@ -19,7 +19,8 @@ use Capell\Deployments\Services\GitProvider\GitProviderFactory;
 use Capell\Deployments\Support\DeploymentPublishHookRegistry;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 /**
@@ -27,7 +28,8 @@ use Throwable;
  */
 final class PublishComposerRequirementAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function __construct(private readonly GitProviderFactory $factory) {}
 

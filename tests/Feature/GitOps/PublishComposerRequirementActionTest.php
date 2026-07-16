@@ -40,9 +40,9 @@ function publishAuthorizedComposerRequirement(
     DeploymentConnection $connection,
     bool $dryRun = false,
 ): PublishComposerChangeResultData {
-    $operation = (new AuthorizeComposerPublicationAction)->handle((string) Str::uuid(), $requirement);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
 
-    return resolve(PublishComposerRequirementAction::class)->handle($operation, $connection, $dryRun);
+    return PublishComposerRequirementAction::run($operation, $connection, $dryRun);
 }
 
 it('prepares composer requirement commits with package requirements and missing vcs repositories', function (): void {
@@ -73,7 +73,7 @@ it('prepares composer requirement commits with package requirements and missing 
 it('rejects invalid composer requirements and unapproved repository endpoints', function (
     ComposerRequirementData $requirement,
 ): void {
-    expect(fn (): RepoFile => (new PrepareComposerRequirementCommitAction)->handle(
+    expect(fn (): RepoFile => PrepareComposerRequirementCommitAction::run(
         $requirement,
         new RepoFile(path: 'composer.json', content: '{"require":{}}', sha: 'base-sha'),
     ))->toThrow(InvalidArgumentException::class);
@@ -100,7 +100,7 @@ it('rejects tampered and replayed publication operations', function (): void {
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
     $requirement = new ComposerRequirementData('capell/example', '^1.0');
-    $operation = (new AuthorizeComposerPublicationAction)->handle((string) Str::uuid(), $requirement);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
     $tampered = new ComposerPublicationOperationData(
         $operation->operationId,
         $operation->actorId,
@@ -111,7 +111,7 @@ it('rejects tampered and replayed publication operations', function (): void {
     expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($tampered, $connection))
         ->toThrow(AuthorizationException::class);
 
-    resolve(PublishComposerRequirementAction::class)->handle($operation, $connection);
+    PublishComposerRequirementAction::run($operation, $connection);
 
     expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
         ->toThrow(AuthorizationException::class);
@@ -121,7 +121,7 @@ it('rejects expired publication operations before provider access', function ():
     $provider = new FakeComposerPublisher;
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
-    $operation = (new AuthorizeComposerPublicationAction)->handle(
+    $operation = AuthorizeComposerPublicationAction::run(
         (string) Str::uuid(),
         new ComposerRequirementData('capell/example', '^1.0'),
     );
@@ -473,7 +473,7 @@ it('cancels a pending pull-request publication through the provider', function (
 it('bound composer publisher fails loudly when multiple active connections exist', function (): void {
     DeploymentConnection::factory()->github()->create();
     DeploymentConnection::factory()->gitlab()->create();
-    $operation = (new AuthorizeComposerPublicationAction)->handle(
+    $operation = AuthorizeComposerPublicationAction::run(
         (string) Str::uuid(),
         new ComposerRequirementData(composerName: 'capell/ambiguous-extension'),
     );

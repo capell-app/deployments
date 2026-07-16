@@ -8,11 +8,13 @@ use Capell\Deployments\Data\ComposerRequirementData;
 use Capell\Deployments\Data\PublishComposerChangeResultData;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class RecordDeploymentPublicationAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(
         DeploymentConnection $connection,

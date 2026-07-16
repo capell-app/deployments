@@ -20,4 +20,4 @@ Go to **Deployment Repository** in the admin to see release status.
 
 - See the status of the latest release at a glance.
 - A **Failed** status means the release needs attention from your developer.
-- A dry run checks a release without applying it.
+- A dry run checks a Composer requirement change without applying it.

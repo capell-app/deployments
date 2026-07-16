@@ -7,14 +7,16 @@ namespace Capell\Deployments\Actions\OAuth;
 use Capell\Deployments\Data\OAuthConnectionData;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * @method static OAuthConnectionData|null run(GitProviderType $provider, mixed $state)
  */
 final class ConsumeOAuthStateAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(GitProviderType $provider, mixed $state): ?OAuthConnectionData
     {

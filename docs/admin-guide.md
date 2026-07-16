@@ -25,7 +25,7 @@ This guide is for the people who keep your site's add-on packages up to date: op
 
 1. Go to **System > Deployment Repository**.
 2. Look at the **Recent publishes** section. Each row shows the **Package**, the **Reference**, the **Status**, when it was **Published**, and any available **Actions**.
-3. The **Reference** points at the pull request raised for that change. It shows as "PR <id>".
+3. The **Reference** links to a pull request when one exists; otherwise it shows the recorded commit or branch reference.
 4. Read the **Status** to see how that publish went:
     - **Pending**: the pull request has been raised and is still waiting.
     - **Passed**: the change was applied cleanly.
@@ -34,19 +34,19 @@ This guide is for the people who keep your site's add-on packages up to date: op
     - **Dry run**: a safe check that confirms a change works without applying it.
 5. If nothing has run yet you see "No Composer requirement publishes have been recorded for this repository yet."
 
-### How to cancel a pending publish
+### How to cancel a publication pull request
 
 1. Go to **System > Deployment Repository** and find the row in **Recent publishes**.
-2. A row with the **Pending** status shows a **Cancel** button in its **Actions**.
+2. An eligible pull-request publication shows a **Cancel** button in its **Actions**. Dry runs, completed publications, and rows without a pull request cannot be cancelled here.
 3. Click **Cancel**.
 4. Confirm when asked "Cancel this pending deployment publication pull request?"
 5. The publish stops and its status moves to **Cancelled**.
 
 ### How to choose the Install policy
 
-1. Go to **System > Deployment Repository**.
-2. Find the **Install policy** setting.
-3. Choose the option that matches how you want package changes applied, then save.
+1. Go to **System > Deployment Repository** before connecting a repository.
+2. Choose the **Install policy** that matches how you want package changes applied.
+3. The selected policy is included when you use one of the **Connect** actions; it is not saved separately on the page.
 
 ### How to disconnect the repository
 
@@ -59,7 +59,7 @@ This guide is for the people who keep your site's add-on packages up to date: op
 
 ### Connect first
 
-- **Connect the deployment repository.** Nothing happens here until a repository is connected. Enter the **Repository owner or group** and **Repository name**, pick a provider with **Connect GitHub Repository**, **Connect GitLab Repository**, or **Connect Bitbucket Repository**, and complete the sign-in. This is the repository where package install pull requests are raised.
+- **Connect the deployment repository.** Nothing happens here until a repository is connected. Enter the **Repository owner or group** and **Repository name**, choose the **Install policy**, pick a provider with **Connect GitHub Repository**, **Connect GitLab Repository**, or **Connect Bitbucket Repository**, and complete the sign-in. This is the repository where Composer requirement changes are published.
 
 ### Choose how changes are applied
 
@@ -78,8 +78,8 @@ This guide is for the people who keep your site's add-on packages up to date: op
 | What you see                                                                                                                | What it means                                  | What to do                                                                                                                          |
 | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | "No deployment repository is connected. Choose a Git provider above to connect the repository used for plugin deployments." | No repository is connected yet                 | Enter the **Repository owner or group** and **Repository name**, then click one of the **Connect** buttons and complete the sign-in |
-| A publish shows **Failed**                                                                                                  | The change did not complete                    | Tell your developer and share what the **Status** and **Reference** ("PR <id>") show                                                |
-| A publish stays on **Pending**                                                                                              | The pull request is still in flight            | Wait for it to finish before making more changes; cancel it with **Cancel** only if you no longer want it                           |
+| A publish shows **Failed**                                                                                                  | The change did not complete                    | Tell your developer and share the **Status** and recorded **Reference**                                                               |
+| A publish stays on **Pending**                                                                                              | The publication is still in flight             | Wait for it to finish before making more changes; cancel it only when its eligible pull-request row shows **Cancel**                 |
 | "No Composer requirement publishes have been recorded for this repository yet."                                             | Nothing has been published for this repository | This is normal for a new connection; it fills in once changes are published                                                         |
 | You expected a change but see a **Dry run**                                                                                 | This was a safe check, not a real apply        | Run the real publish when you are ready, or ask your developer if a dry run is all that was intended                                |
 | The **Disconnect** button is missing                                                                                        | No repository is connected                     | Connect a provider first; **Disconnect** only appears once **Connected to <provider> - <repo>** is shown                            |

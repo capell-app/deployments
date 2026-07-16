@@ -35,6 +35,8 @@ Screenshot contract: `docs/screenshots.json`.
 
 ![Deployment connection page before a repository is connected](docs/screenshots/deployment-connection-page.png)
 
+![Deployment connection page with a repository connected](docs/screenshots/deployment-connected-repository.png)
+
 - Deployment connection page before a repository is connected (admin, required).
 - Deployment connection page with a repository connected (admin, optional).
 - Deployment publication history (admin, optional).
