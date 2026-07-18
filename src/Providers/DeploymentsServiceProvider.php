@@ -37,6 +37,8 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
 
     public function registeringPackage(): void
     {
+        parent::registeringPackage();
+
         $this->app->singleton(DeploymentPublishHookRegistry::class);
 
         $this->app->bind(PublishesComposerChanges::class, fn (): object => new class implements PublishesComposerChanges
