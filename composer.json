@@ -28,6 +28,7 @@
         "php": "^8.4",
         "capell-app/admin": "^1.0",
         "capell-app/core": "^1.0",
+        "capell-app/marketplace": "^1.0",
         "laravel/framework": "^11.45.3|^12.41.1|^13.0",
         "lorisleiva/laravel-actions": "^2.8",
         "spatie/laravel-data": "^4.5",
