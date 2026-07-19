@@ -7,9 +7,9 @@ namespace Capell\Deployments\Filament\Pages;
 use BackedEnum;
 use Capell\Deployments\Actions\CancelDeploymentPublicationAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
-use Capell\Deployments\Actions\RefreshDeploymentPublicationStatusAction;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
+use Capell\Deployments\Jobs\RefreshDeploymentPublicationStatusJob;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Closure;
@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Override;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class DeploymentConnectionPage extends Page
@@ -123,12 +124,17 @@ final class DeploymentConnectionPage extends Page
             ->latest()
             ->limit(5)
             ->get()
-            ->map(function (DeploymentPublication $publication) use ($connection): DeploymentPublication {
-                if ($publication->commit_sha === null || $publication->dry_run) {
-                    return $publication;
+            ->each(function (DeploymentPublication $publication): void {
+                if ($publication->commit_sha === null
+                    || $publication->dry_run
+                    || in_array($publication->status, ['failure', 'success'], true)
+                    || $publication->status_checked_at?->isAfter(now()->subMinutes(5)) === true) {
+                    return;
                 }
 
-                return RefreshDeploymentPublicationStatusAction::run($publication, $connection);
+                $publicationId = $publication->getKey();
+                throw_unless(is_int($publicationId), RuntimeException::class, 'Deployment publication must have an integer key.');
+                RefreshDeploymentPublicationStatusJob::dispatch($publicationId);
             });
     }
 

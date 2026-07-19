@@ -14,9 +14,7 @@ use Capell\Deployments\Data\PublishComposerChangeResultData;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Filament\Widgets\DeploymentConnectionFilamentWidget;
 use Capell\Deployments\Models\DeploymentConnection;
-use Capell\Deployments\Support\DeploymentMarketplaceComposerChangePublisher;
 use Capell\Deployments\Support\DeploymentPublishHookRegistry;
-use Capell\Marketplace\Contracts\MarketplaceComposerChangePublisher;
 use LogicException;
 use Spatie\LaravelPackageTools\Package;
 
@@ -42,12 +40,6 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
         parent::registeringPackage();
 
         $this->app->singleton(DeploymentPublishHookRegistry::class);
-
-        $this->app->scoped(DeploymentMarketplaceComposerChangePublisher::class);
-        $this->app->tag(
-            [DeploymentMarketplaceComposerChangePublisher::class],
-            MarketplaceComposerChangePublisher::TAG,
-        );
 
         $this->app->bind(PublishesComposerChanges::class, fn (): object => new class implements PublishesComposerChanges
         {

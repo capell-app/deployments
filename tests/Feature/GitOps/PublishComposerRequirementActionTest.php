@@ -22,12 +22,8 @@ use Capell\Deployments\Models\DeploymentPublicationAuthorization;
 use Capell\Deployments\Services\GitProvider\GitHubProvider;
 use Capell\Deployments\Support\DeploymentPublishHookRegistry;
 use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
-use Capell\Marketplace\Contracts\MarketplaceComposerChangePublisher;
-use Capell\Marketplace\Data\MarketplaceComposerPublicationRequestData;
-use Capell\Marketplace\Data\MarketplaceComposerPublicationResultData;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
@@ -486,64 +482,6 @@ it('bound composer publisher fails loudly when multiple active connections exist
 
     expect(fn (): mixed => publishResolvedComposerChange($publisher, $operation))
         ->toThrow(LogicException::class, 'multiple active deployment connections exist');
-});
-
-it('publishes marketplace composer requests through the tagged deployment publisher', function (): void {
-    $provider = new FakeComposerPublisher;
-    app()->instance(GitHubProvider::class, $provider);
-    DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
-
-    $publisher = collect(app()->tagged(MarketplaceComposerChangePublisher::TAG))->sole();
-    throw_unless($publisher instanceof MarketplaceComposerChangePublisher, LogicException::class, 'Expected a marketplace composer publisher.');
-
-    $result = $publisher->publish(new MarketplaceComposerPublicationRequestData(
-        operationId: (string) Str::uuid(),
-        composerName: 'capell/example-extension',
-        versionConstraint: '^1.2',
-        repositoryUrl: 'https://github.com/capell/example-extension.git',
-        label: 'Example Extension',
-    ));
-
-    expect($result)->toBeInstanceOf(MarketplaceComposerPublicationResultData::class)
-        ->and($result->pullRequestUrl)->toBeNull()
-        ->and($result->commitSha)->toBe('commit-sha')
-        ->and($provider->commits)->toHaveCount(1)
-        ->and($provider->commits[0]['message'])->toBe('Add extension capell/example-extension')
-        ->and(DeploymentPublicationAuthorization::query()->sole()->consumed_at)->not->toBeNull();
-});
-
-it('keeps connection selection failures on the marketplace publisher boundary', function (): void {
-    DeploymentConnection::factory()->github()->create();
-    DeploymentConnection::factory()->gitlab()->create();
-
-    $publisher = collect(app()->tagged(MarketplaceComposerChangePublisher::TAG))->sole();
-    throw_unless($publisher instanceof MarketplaceComposerChangePublisher, LogicException::class, 'Expected a marketplace composer publisher.');
-    $request = new MarketplaceComposerPublicationRequestData(
-        operationId: (string) Str::uuid(),
-        composerName: 'capell/ambiguous-extension',
-        versionConstraint: '^1.0',
-        repositoryUrl: null,
-        label: 'Ambiguous Extension',
-    );
-
-    expect(fn (): MarketplaceComposerPublicationResultData => $publisher->publish($request))
-        ->toThrow(LogicException::class, 'multiple active deployment connections exist');
-});
-
-it('preserves the missing connection signal for marketplace fallback handling', function (): void {
-    $publisher = collect(app()->tagged(MarketplaceComposerChangePublisher::TAG))->sole();
-    throw_unless($publisher instanceof MarketplaceComposerChangePublisher, LogicException::class, 'Expected a marketplace composer publisher.');
-
-    $request = new MarketplaceComposerPublicationRequestData(
-        operationId: (string) Str::uuid(),
-        composerName: 'capell/example-extension',
-        versionConstraint: '^1.0',
-        repositoryUrl: null,
-        label: 'Example Extension',
-    );
-
-    expect(fn (): MarketplaceComposerPublicationResultData => $publisher->publish($request))
-        ->toThrow(ModelNotFoundException::class);
 });
 
 function publishResolvedComposerChange(object $publisher, ComposerPublicationOperationData $operation): mixed

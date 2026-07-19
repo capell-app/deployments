@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
+use Capell\Deployments\Jobs\RefreshDeploymentPublicationStatusJob;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Capell\Deployments\Services\GitProvider\GitHubProvider;
 use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -154,6 +156,30 @@ it('allows connection managers to disconnect active connections', function (): v
     (new DeploymentConnectionPage)->disconnect((int) $connection->getKey());
 
     expect(DeploymentConnection::query()->whereKey($connection->getKey())->exists())->toBeFalse();
+});
+
+it('queues stale provider status refreshes instead of making provider requests while rendering', function (): void {
+    Queue::fake();
+    $connection = DeploymentConnection::factory()->github()->create(['is_active' => true]);
+    $publication = DeploymentPublication::query()->create([
+        'deployment_connection_id' => $connection->id,
+        'provider' => $connection->provider,
+        'repo_owner' => $connection->repo_owner,
+        'repo_name' => $connection->repo_name,
+        'composer_package' => 'capell/status-refresh',
+        'commit_sha' => 'commit-sha',
+        'status' => 'pending',
+        'dry_run' => false,
+        'status_checked_at' => null,
+    ]);
+
+    $publications = (new DeploymentConnectionPage)->getRecentPublications($connection);
+
+    expect($publications->pluck('id')->all())->toBe([$publication->getKey()]);
+    Queue::assertPushed(
+        RefreshDeploymentPublicationStatusJob::class,
+        fn (RefreshDeploymentPublicationStatusJob $job): bool => $job->publicationId === $publication->getKey(),
+    );
 });
 
 it('allows connection managers to cancel pending pull request publications', function (): void {
