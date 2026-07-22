@@ -54,6 +54,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Events: `DeploymentPublishFailed`, `DeploymentPublishSucceeded`.
 - Actions: `AuthorizeComposerPublicationAction`, `CancelDeploymentPublicationAction`, `ConnectDeploymentAction`, `ConsumeOAuthStateAction`, `CreateOAuthStateAction`, `ValidateOAuthStateAction`, `PrepareComposerRequirementCommitAction`, `PublishComposerRequirementAction`, `RecordDeploymentPublicationAction`, `RefreshDeploymentPublicationStatusAction`, `RefreshProviderTokenAction`.
 - Data objects: `ComposerPublicationOperationData`, `ComposerRequirementData`, `OAuthConnectionData`, `PublishComposerChangeResultData`, `PullRequestData`, `RepoFile`.
+- Jobs: `RefreshDeploymentPublicationStatusJob`.
 - Manifest contributions: `admin-page: Capell\Deployments\Manifest\DeploymentsAdminPageContribution`, `dashboard-widget: Capell\Deployments\Manifest\DeploymentsDashboardFilamentWidgetContribution`, `route: Capell\Deployments\Manifest\DeploymentsRoutesContribution`.
 - Health checks: `Capell\Deployments\Health\DeploymentsHealthCheck`.
 - Blade views: `packages/deployments/resources/views/filament/pages/deployment-connection.blade.php`, `packages/deployments/resources/views/filament/widgets/deployment-connection.blade.php`.
@@ -76,7 +77,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Database changes: package migrations are declared.
 - Config: `config/capell-deployments.php`.
 - Settings: no package settings declared.
-- Queues or schedules: none declared.
+- Queues or schedules: queue jobs `RefreshDeploymentPublicationStatusJob`.
 - Cache tags: none declared.
 - Commands: none declared.
 
@@ -94,6 +95,7 @@ Screenshot contract: `docs/screenshots.json`.
 | Package surface is missing after install | Provider or manifest is not loaded | Confirm `capell.json`, package `composer.json`, and provider registration | Reinstall the package, refresh Composer autoload, and clear host caches |
 | Admin screen or command fails on missing table | Package migrations have not run | Check the tables listed in `Data Model` | Run host migrations and rerun the focused package test |
 | Route returns unexpected output | Route cache, middleware, or signed URL setup does not match the package route file | Check the route files listed in `Technical Shape` | Clear route cache and verify middleware before exposing public routes |
+| Background work does not run | Queue worker or declared schedule is not active | Check the jobs and scheduled commands listed in `Technical Shape` | Start the queue worker or host scheduler, then run the focused command or package test |
 
 ## Quick Start
 
