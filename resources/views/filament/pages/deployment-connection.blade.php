@@ -72,9 +72,7 @@
                         >
                             {{ $connection->provider->getLabel() }}: {{ $connection->repoCoordinate() }}
                         </h3>
-                        <p class="text-sm text-gray-500">
-                            {{ $connection->install_policy->getLabel() }}
-                        </p>
+                        <p class="text-sm text-gray-500">{{ $connection->install_policy->getLabel() }}</p>
                     </div>
                     @if ($this::canManageConnections())
                         <button
@@ -87,7 +85,7 @@
                     @endif
                 </div>
 
-                @php ($recentPublications = $this->getRecentPublications($connection))
+                @php($recentPublications = $this->getRecentPublications($connection))
 
                 <div
                     class="mt-6 border-t border-gray-950/10 pt-4 dark:border-white/10"
