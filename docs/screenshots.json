@@ -28,12 +28,16 @@
             "scenario": "admin-index",
             "targetType": "admin-surface",
             "target": "DeploymentConnectionPage",
-            "url": "/screenshot-fixtures/deployments/connected-repository",
-            "waitFor": ".deployment-connected-repository-fixture",
+            "url": "/deployments/deployment-connection",
+            "waitFor": "text=Recent publishes",
             "required": false,
             "notes": "Follow-up capture for the post-OAuth connected state, including provider, repository owner/name, install policy, and token refresh status.",
             "useCase": "An operator confirms Capell is connected to the expected Git repository before Marketplace installs publish composer changes.",
-            "screenshotPath": "packages/deployments/docs/screenshots/deployment-connected-repository.png"
+            "screenshotPath": "packages/deployments/docs/screenshots/deployment-connected-repository.png",
+            "intentionalVariant": {
+                "of": "deployment-connection-page",
+                "reason": "The connected repository and the recent publications share one page; the required connection entry already shows both, and this entry documents the connected-repository claim on that same real screen."
+            }
         },
         {
             "id": "deployment-publication-history",
@@ -43,25 +47,29 @@
             "scenario": "admin-index",
             "targetType": "admin-surface",
             "target": "DeploymentConnectionPage",
-            "url": "/screenshot-fixtures/deployments/publication-history",
-            "waitFor": ".deployment-publication-history-fixture",
+            "url": "/deployments/deployment-connection",
+            "waitFor": "text=Recent publishes",
             "required": false,
             "notes": "Follow-up capture for publication status/history, including pending, succeeded, failed, and cancelled Composer requirement changes.",
             "useCase": "An operator reviews extension install publication attempts and understands whether a pull request, merge, or direct commit is pending.",
-            "screenshotPath": "packages/deployments/docs/screenshots/deployment-publication-history.png"
+            "screenshotPath": "packages/deployments/docs/screenshots/deployment-publication-history.png",
+            "intentionalVariant": {
+                "of": "deployment-connection-page",
+                "reason": "Publication history is the recent-publications section of the same real connection page; this entry documents that claim on the screen the required connection entry already captures."
+            }
         },
         {
             "id": "deployment-dashboard-widget",
             "title": "Deployment connection dashboard widget.",
             "package": "deployments",
             "surface": "admin",
-            "scenario": "admin-dashboard",
+            "scenario": "admin-index",
             "targetType": "admin-surface",
             "target": "DeploymentConnectionFilamentWidget",
-            "url": "/diagnostics/system-health",
-            "waitFor": "text=No deployment repository configured.",
+            "url": "/admin/diagnostics/system-health",
+            "waitFor": "text=northwind/capell-site",
             "required": false,
-            "notes": "Follow-up capture for the Diagnostics/System Health dashboard widget contributed by Deployments.",
+            "notes": "Capture the real installed Filament surface after the manifest fixture commands prepare its data and widget settings.",
             "useCase": "An administrator sees deployment connection health without opening the package settings page.",
             "screenshotPath": "packages/deployments/docs/screenshots/deployment-dashboard-widget.png"
         },
@@ -83,6 +91,10 @@
                 {
                     "type": "click",
                     "selector": ".fi-topbar-open-collapse-sidebar-btn"
+                },
+                {
+                    "type": "waitFor",
+                    "selector": ".fi-sidebar.fi-sidebar-open"
                 }
             ]
         }

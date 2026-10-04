@@ -10,8 +10,6 @@ Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes aut
 
 Operators connect and verify the repository, review publication history, and see connection health from the admin page and system health widget.
 
-Evidence: [`capell.json`](capell.json), [`routes/oauth.php`](routes/oauth.php), [`src/Services/GitProvider/GitProviderFactory.php`](src/Services/GitProvider/GitProviderFactory.php), [`src/Actions/PublishComposerRequirementAction.php`](src/Actions/PublishComposerRequirementAction.php), [`docs/overview.admin.md`](docs/overview.admin.md), [`docs/screenshots.json`](docs/screenshots.json), [`src/Filament/Pages/DeploymentConnectionPage.php`](src/Filament/Pages/DeploymentConnectionPage.php), [`tests/Feature/Filament/DeploymentConnectionPageTest.php`](tests/Feature/Filament/DeploymentConnectionPageTest.php).
-
 Status details:
 
 - Status: Available
@@ -26,8 +24,6 @@ Status details:
 **For developers:** Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behavior behind a common contract.
 
 **For teams:** Extension changes can follow a reviewed pull request, merge, or direct commit policy without requiring an operator to use the server shell.
-
-Evidence: [`src/Contracts/GitProviderContract.php`](src/Contracts/GitProviderContract.php), [`src/Actions/OAuth/ValidateOAuthStateAction.php`](src/Actions/OAuth/ValidateOAuthStateAction.php), [`src/Data/ComposerPublicationOperationData.php`](src/Data/ComposerPublicationOperationData.php), [`tests/Unit/Services/GitProviderFactoryTest.php`](tests/Unit/Services/GitProviderFactoryTest.php), [`docs/admin-guide.md`](docs/admin-guide.md), [`src/Enums/InstallPolicy.php`](src/Enums/InstallPolicy.php), [`src/Actions/AuthorizeComposerPublicationAction.php`](src/Actions/AuthorizeComposerPublicationAction.php), [`tests/Feature/GitOps/PublishComposerRequirementActionTest.php`](tests/Feature/GitOps/PublishComposerRequirementActionTest.php).
 
 ## Screens And Workflow
 
@@ -97,6 +93,7 @@ Screenshot contract: `docs/screenshots.json`.
 - `RecordDeploymentPublicationAction`
 - `RefreshDeploymentPublicationStatusAction`
 - `RefreshProviderTokenAction`
+- `SeedDeploymentsScreenshotFixtureAction`
 
 ### Data objects
 
@@ -110,6 +107,10 @@ Screenshot contract: `docs/screenshots.json`.
 ### Jobs
 
 - `RefreshDeploymentPublicationStatusJob`
+
+### Console command classes
+
+- `SeedDeploymentsScreenshotFixtureCommand`
 
 ### Manifest contributions
 
@@ -137,7 +138,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 ## Install Impact
 
-- Required packages: `capell-app/admin`, `capell-app/core`.
+- Required packages: `capell-app/admin`, `capell-app/core`, `capell-app/marketplace`.
 - Admin navigation: declares `admin-page: DeploymentsAdminPageContribution`; each Filament page or resource controls its own navigation visibility.
 - Admin/editor extensions: `dashboard-widget: DeploymentsDashboardFilamentWidgetContribution`.
 - Permissions: `View:DeploymentConnectionPage`, `Manage:DeploymentConnectionPage`.
@@ -147,11 +148,11 @@ Screenshot contract: `docs/screenshots.json`.
 - Settings: no package settings declared.
 - Queues or schedules: queue jobs `RefreshDeploymentPublicationStatusJob`.
 - Cache tags: none declared.
-- Commands: none declared.
+- Commands: console command classes detected: `SeedDeploymentsScreenshotFixtureCommand`.
 
 ## Common Pitfalls
 
-- Keep required Capell packages on compatible v4 releases: `capell-app/admin`, `capell-app/core`.
+- Keep required Capell packages on compatible v4 releases: `capell-app/admin`, `capell-app/core`, `capell-app/marketplace`.
 - Run migrations before opening package resources or public routes.
 - Review package configuration before production-like verification: `config/capell-deployments.php`.
 - Review middleware, throttling, signatures, and public-output safety in `routes/oauth.php` before exposing routes.
@@ -168,12 +169,13 @@ Screenshot contract: `docs/screenshots.json`.
 ## Quick Start
 
 1. Install the package: `composer require capell-app/deployments`.
-2. Open the package admin surface at `/deployments/deployment-connection` and confirm Deployments is available.
+2. Open the package admin surface at `/admin/deployments/deployment-connection` and confirm Deployments is available.
 
 ## Next Steps
 
 - [Package docs](docs/README.md)
 - [Overview](docs/overview.md)
+- [Worked extension examples](docs/extension-contracts.md)
 - [Admin guide](docs/admin-guide.md)
 - Configuration files: [`config/capell-deployments.php`](config/capell-deployments.php).
 - [Troubleshooting](#troubleshooting)
@@ -182,6 +184,5 @@ Screenshot contract: `docs/screenshots.json`.
 - [Capell content language plan](../../docs/CONTENT_LANGUAGE_PLAN.md)
 - [Capell documentation design system](../../docs/DESIGN_SYSTEM.md)
 - [Capell and package ERD notes](../../docs/erd/capell-and-package-erds.md)
-- Focused tests: `vendor/bin/pest packages/deployments/tests --configuration=phpunit.xml`.
 
 <!-- prettier-ignore-end -->

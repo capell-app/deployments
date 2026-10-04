@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Deployments\Actions\SeedDeploymentsScreenshotFixtureAction;
+use Capell\Deployments\Models\DeploymentPublication;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Date;
 
 function withDeploymentsScreenshotFixtureEnvironment(Closure $callback): void
 {
@@ -35,3 +38,20 @@ it('refuses to seed outside the disposable screenshot environment', function ():
 it('requires --force on the deployments screenshot fixture command', function (): void {
     $this->artisan('capell:deployments-screenshot-fixture')->assertFailed();
 });
+
+it('anchors screenshot dates to the current lifecycle', function (string $date): void {
+    Date::setTestNow($date);
+
+    try {
+        $now = CarbonImmutable::now('UTC');
+
+        withDeploymentsScreenshotFixtureEnvironment(function () use ($now): void {
+            SeedDeploymentsScreenshotFixtureAction::run();
+            expect(DeploymentPublication::query()->count())->toBe(3)
+                ->and(DeploymentPublication::query()->where('status_checked_at', '<', $now->subDays(1))->count())->toBe(0)
+                ->and(DeploymentPublication::query()->where('status_checked_at', '>=', $now)->count())->toBe(0);
+        });
+    } finally {
+        Date::setTestNow();
+    }
+})->with(['2026-10-02 00:01:00', '2028-12-31 23:59:00']);

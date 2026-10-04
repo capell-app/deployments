@@ -1,6 +1,6 @@
 ---
 name: capell-deployments-development
-description: Use when editing Capell Deployments repository connections or Composer publishing.
+description: Repository deployment connections and Composer requirement publishing through pull requests. Use when editing Capell Deployments repository connections or Composer publishing.
 ---
 
 # Capell Deployments

@@ -41,7 +41,9 @@ final class SeedDeploymentsScreenshotFixtureAction
         $connection->setAttribute('access_token_encrypted', 'screenshot-fixture-placeholder-token');
         $connection->save();
 
-        $checkedAt = CarbonImmutable::parse('2027-02-24 10:00:00', 'UTC');
+        // Dates hang off one seed-time anchor so captures always read as current
+        // and each status stays consistent with its dates.
+        $checkedAt = CarbonImmutable::now('UTC')->startOfMinute()->subMinutes(5);
 
         foreach ([
             ['capell-app/blog', '^4.2', 'capell/install-blog', 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', 4182, 'success', false],
