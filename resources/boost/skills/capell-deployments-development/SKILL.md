@@ -18,4 +18,4 @@ Repository deployment connections and Composer requirement publishing through pu
 - Treat repository writes as previewable, auditable operations.
 - Keep OAuth/controllers thin; publishing decisions belong in Actions/services.
 - Never bypass Composer constraint validation before PR creation.
-- Run `vendor/bin/pest packages/deployments/tests`.
+- Verify customisations in the consuming application's test suite.
