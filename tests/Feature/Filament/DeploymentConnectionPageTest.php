@@ -33,12 +33,8 @@ it('moves deployment repository connections into the deployments package', funct
     expect(class_exists(DeploymentConnectionPage::class))->toBeTrue();
 });
 
-it('DeploymentConnectionPage class exists and has correct slug', function (): void {
-    expect(class_exists(DeploymentConnectionPage::class))->toBeTrue();
-
-    $property = new ReflectionProperty(DeploymentConnectionPage::class, 'slug');
-
-    expect($property->getValue())->toBe('deployments/deployment-connection');
+it('registers the deployment connection page at its public admin path', function (): void {
+    expect(DeploymentConnectionPage::getSlug())->toBe('deployments/deployment-connection');
 });
 
 it('returns a Filament compatible navigation icon', function (): void {
@@ -141,7 +137,9 @@ it('hides connection mutation controls from read-only viewers', function (): voi
         ->assertDontSee(__('capell-deployments::plugins.deployment_connection.connect_github'))
         ->assertDontSee(__('capell-deployments::plugins.deployment_connection.disconnect'));
 
-    expect(fn (): mixed => (new DeploymentConnectionPage)->disconnect((int) $connection->getKey()))
+    expect(function () use ($connection): void {
+        (new DeploymentConnectionPage)->disconnect(deploymentConnectionPageModelKey($connection));
+    })
         ->toThrow(HttpException::class);
 
     expect(DeploymentConnection::query()->whereKey($connection->getKey())->exists())->toBeTrue();
@@ -153,7 +151,7 @@ it('allows connection managers to disconnect active connections', function (): v
 
     test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
 
-    (new DeploymentConnectionPage)->disconnect((int) $connection->getKey());
+    (new DeploymentConnectionPage)->disconnect(deploymentConnectionPageModelKey($connection));
 
     expect(DeploymentConnection::query()->whereKey($connection->getKey())->exists())->toBeFalse();
 });

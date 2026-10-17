@@ -118,6 +118,8 @@ it('rejects tampered and replayed publication operations', function (): void {
 });
 
 it('rejects expired publication operations before provider access', function (): void {
+    $this->freezeTime();
+
     $provider = new FakeComposerPublisher;
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);

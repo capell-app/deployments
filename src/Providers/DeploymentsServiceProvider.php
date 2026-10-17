@@ -16,7 +16,10 @@ use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Filament\Widgets\DeploymentConnectionFilamentWidget;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Support\DeploymentPublishHookRegistry;
+use Illuminate\Routing\Router;
 use LogicException;
+use Override;
+use ReflectionProperty;
 use Spatie\LaravelPackageTools\Package;
 
 final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
@@ -25,6 +28,7 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
 
     public static string $packageName = 'capell-app/deployments';
 
+    #[Override]
     public function configurePackage(Package $package): void
     {
         $package
@@ -37,6 +41,7 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
             ->hasMigration('2026_07_12_000001_create_deployment_publication_authorizations_table');
     }
 
+    #[Override]
     public function registeringPackage(): void
     {
         parent::registeringPackage();
@@ -45,6 +50,7 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->bind(PublishesComposerChanges::class, fn (): object => new class implements PublishesComposerChanges
         {
+            #[Override]
             public function publish(ComposerPublicationOperationData $operation): PublishComposerChangeResultData
             {
                 $connections = DeploymentConnection::query()
@@ -63,6 +69,35 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
         if (config('capell-deployments.enabled', true) === true) {
             CapellAdmin::registerExtensionPage(self::$packageName, DeploymentConnectionPage::class);
             CapellAdmin::registerDashboardFilamentWidget(DeploymentConnectionFilamentWidget::class, DashboardEnum::SystemHealth);
+        }
+    }
+
+    #[Override]
+    protected function bootPackageRoutes(): self
+    {
+        if (! $this->isPackageInstalled()) {
+            $this->registerRoutes();
+        }
+
+        return $this;
+    }
+
+    #[Override]
+    protected function bootInstalledRuntime(): void
+    {
+        $this->registerRoutes();
+    }
+
+    private function registerRoutes(): void
+    {
+        $router = $this->app->make(Router::class);
+        $groups = new ReflectionProperty(Router::class, 'groupStack');
+        $previous = $groups->getValue($router);
+        $groups->setValue($router, []);
+        try {
+            $this->loadRoutesFrom(__DIR__ . '/../../routes/oauth.php');
+        } finally {
+            $groups->setValue($router, $previous);
         }
     }
 }
