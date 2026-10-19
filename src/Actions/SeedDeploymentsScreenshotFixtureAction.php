@@ -8,6 +8,7 @@ use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
+use Capell\ScreenshotFixtures\FixtureState;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -24,6 +25,9 @@ final class SeedDeploymentsScreenshotFixtureAction
     public static function run(): array
     {
         self::assertDisposableScreenshotEnvironment();
+
+        require_once dirname(__DIR__, 4) . '/scripts/screenshots/FixtureState.php';
+        FixtureState::boot();
 
         $connection = DeploymentConnection::query()->firstOrNew([
             'provider' => GitProviderType::GitHub,
@@ -86,7 +90,9 @@ final class SeedDeploymentsScreenshotFixtureAction
                 && in_array(getenv('CAPELL_SCREENSHOT_FIXTURE'), ['1', 'true', 'record-state'], true)
                 && is_string($basePath)
                 && is_string($appPath)
-                && $basePath === $appPath,
+                && $basePath === $appPath
+                && ($basePath === realpath(dirname(__DIR__, 4) . '/vendor/orchestra/testbench-core/laravel')
+                    || str_starts_with($basePath, dirname(__DIR__, 4) . '/tmp/testbench-skeletons/')),
             RuntimeException::class,
             'Deployments screenshot fixtures require the explicit disposable local screenshot environment.',
         );
