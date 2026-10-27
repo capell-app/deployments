@@ -11,6 +11,7 @@ use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
+use Override;
 use RuntimeException;
 
 final class GitHubProvider extends AbstractGitProvider implements GitProviderContract
@@ -41,12 +42,12 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
                 ->get(sprintf('/repos/%s/%s/branches/%s', $conn->repo_owner, $conn->repo_name, $branch))
                 ->throw()
                 ->json();
-        } catch (RequestException $exception) {
-            if ($exception->response->status() === 404) {
+        } catch (RequestException $requestException) {
+            if ($requestException->response->status() === 404) {
                 throw DeploymentBranchNotFoundException::forBranch($branch);
             }
 
-            throw $exception;
+            throw $requestException;
         }
 
         return (string) $branchData['commit']['sha'];
@@ -243,30 +244,37 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
             ->throw();
     }
 
+    #[Override]
     public function getDeployStatus(DeploymentConnection $conn, string $commitSha): string
     {
-        $response = $this->client($conn)
-            ->retry(2, 200, throw: false)
-            ->get(sprintf('/repos/%s/%s/commits/%s/check-runs', $conn->repo_owner, $conn->repo_name, $commitSha))
-            ->throw()
-            ->json();
+        $path = sprintf('/repos/%s/%s/commits/%s', $conn->repo_owner, $conn->repo_name, $commitSha);
+        $checks = $this->evidencePages($this->client($conn), $path . '/check-runs', 'github', 'check_runs', 'total_count');
+        $statuses = $this->evidencePages($this->client($conn), $path . '/status', 'github', 'statuses', 'total_count');
 
-        $checkRuns = $response['check_runs'] ?? [];
-
-        foreach ($checkRuns as $checkRun) {
-            if ($checkRun['conclusion'] === 'failure') {
+        foreach ($checks['items'] as $check) {
+            if (in_array($check['conclusion'] ?? null, ['failure', 'cancelled', 'timed_out', 'action_required', 'neutral', 'skipped', 'stale', 'startup_failure'], true)) {
                 return 'failure';
             }
         }
 
-        foreach ($checkRuns as $checkRun) {
-            $conclusion = $checkRun['conclusion'];
-            if (in_array($conclusion, [null, 'queued', 'in_progress'], true)) {
+        foreach ($statuses['items'] as $status) {
+            if (in_array($status['state'] ?? null, ['failure', 'error'], true)) {
+                return 'failure';
+            }
+        }
+
+        if (! $checks['complete'] || ! $statuses['complete'] || ($checks['items'] === [] && $statuses['items'] === [])) {
+            return 'pending';
+        }
+
+        foreach ($checks['items'] as $check) {
+            if (($check['status'] ?? null) !== 'completed' || ($check['conclusion'] ?? null) !== 'success') {
                 return 'pending';
             }
+        }
 
-            $status = $checkRun['status'] ?? null;
-            if ($status === 'in_progress' || $status === 'queued') {
+        foreach ($statuses['items'] as $status) {
+            if (($status['state'] ?? null) !== 'success') {
                 return 'pending';
             }
         }

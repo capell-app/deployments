@@ -41,7 +41,7 @@ final class PublishComposerRequirementAction
         $requirement = $operation->requirement;
         $this->consumeAuthorization($operation);
 
-        $hooks = app(DeploymentPublishHookRegistry::class);
+        $hooks = resolve(DeploymentPublishHookRegistry::class);
 
         try {
             $hooks->runBeforePublish($connection, $requirement);
@@ -49,11 +49,11 @@ final class PublishComposerRequirementAction
             $hooks->runAfterPublish($connection, $requirement, $publication['result'], $publication['status']);
 
             return $publication['result'];
-        } catch (Throwable $exception) {
-            $hooks->runPublishFailed($connection, $requirement, $exception);
-            event(DeploymentPublishFailed::fromThrowable($connection, $requirement, $exception));
+        } catch (Throwable $throwable) {
+            $hooks->runPublishFailed($connection, $requirement, $throwable);
+            event(DeploymentPublishFailed::fromThrowable($connection, $requirement, $throwable));
 
-            throw $exception;
+            throw $throwable;
         }
     }
 
@@ -105,6 +105,7 @@ final class PublishComposerRequirementAction
         if ($connection->install_policy === InstallPolicy::DirectCommit) {
             if ($dryRun) {
                 $result = new PublishComposerChangeResultData(provider: $connection->provider, dryRun: true);
+                $result->requirementPreview = $patched;
 
                 RecordDeploymentPublicationAction::run($connection, $requirement, $result);
                 event(new DeploymentPublishSucceeded($connection, $requirement, $result));
@@ -149,6 +150,8 @@ final class PublishComposerRequirementAction
                 branchName: $branchName,
             );
 
+            $result->requirementPreview = $dryRun ? $patched : null;
+
             RecordDeploymentPublicationAction::run($connection, $requirement, $result, $status);
             event(new DeploymentPublishSucceeded($connection, $requirement, $result, $status));
 
@@ -157,6 +160,7 @@ final class PublishComposerRequirementAction
 
         if ($dryRun) {
             $result = new PublishComposerChangeResultData(provider: $connection->provider, dryRun: true, branchName: $branchName);
+            $result->requirementPreview = $patched;
 
             RecordDeploymentPublicationAction::run($connection, $requirement, $result);
             event(new DeploymentPublishSucceeded($connection, $requirement, $result));

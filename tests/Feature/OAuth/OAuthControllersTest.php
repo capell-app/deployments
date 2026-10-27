@@ -15,6 +15,8 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\ViewErrorBag;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
@@ -193,3 +195,113 @@ it('redirects safely when github oauth token exchange times out', function (): v
 
     expect(DeploymentConnection::query()->count())->toBe(0);
 });
+
+dataset('deployment OAuth providers', [
+    'GitHub' => [GitProviderType::GitHub],
+    'GitLab' => [GitProviderType::GitLab],
+    'Bitbucket' => [GitProviderType::Bitbucket],
+]);
+
+it('refuses invalid state before contacting any OAuth provider', function (GitProviderType $provider): void {
+    Http::fake();
+    CreateOAuthStateAction::run($provider);
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, [
+        'code' => 'code', 'state' => 'forged-state',
+    ]))->assertSessionHas('errors', fn (ViewErrorBag $errors): bool => $errors->all() === [__('capell-deployments::plugins.deployment_connection.oauth_invalid_state')]);
+
+    Http::assertNothingSent();
+    expect(DeploymentConnection::query()->count())->toBe(0);
+})->with('deployment OAuth providers');
+
+it('refuses a missing authorisation code before contacting the OAuth provider', function (GitProviderType $provider): void {
+    Http::fake();
+    $state = CreateOAuthStateAction::run($provider, 'acme', 'app');
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, [
+        'state' => $state,
+    ]))->assertSessionHas('errors', fn (ViewErrorBag $errors): bool => $errors->all() === [__('capell-deployments::plugins.deployment_connection.oauth_missing_code')]);
+
+    Http::assertNothingSent();
+    expect(DeploymentConnection::query()->count())->toBe(0);
+})->with('deployment OAuth providers');
+
+it('redacts rejected OAuth token responses without creating a connection', function (GitProviderType $provider): void {
+    $logger = Log::spy();
+    Http::fake(['*' => Http::response([
+        'access_token' => 12345,
+        'refresh_token' => 'secret-refresh-token',
+        'client_secret' => 'secret-client-key',
+        'error' => 'invalid_grant',
+        'message' => 'Try again',
+        'error_description' => ['unexpected' => 'secret'],
+        0 => 'untrusted positional value',
+    ], 400)]);
+    config(['capell-deployments.http_timeout' => 'invalid']);
+    $state = CreateOAuthStateAction::run($provider, 'acme', 'app');
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, [
+        'code' => 'code', 'state' => $state,
+    ]))->assertSessionHas('errors', fn (ViewErrorBag $errors): bool => $errors->all() === [__('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => $provider->getLabel()])]);
+
+    $logger->shouldHaveReceived('warning')->once()->with(
+        'capell-deployments: ' . $provider->getLabel() . ' OAuth token exchange failed',
+        ['error' => 'invalid_grant', 'message' => 'Try again'],
+    );
+    Http::assertSentCount(1);
+    expect(DeploymentConnection::query()->count())->toBe(0);
+})->with('deployment OAuth providers');
+
+it('refuses a scalar OAuth token response safely', function (GitProviderType $provider): void {
+    Http::fake(['*' => Http::response('"unusable token response"')]);
+    $state = CreateOAuthStateAction::run($provider, 'acme', 'app');
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, [
+        'code' => 'code', 'state' => $state,
+    ]))->assertSessionHas('errors', fn (ViewErrorBag $errors): bool => $errors->all() === [__('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => $provider->getLabel()])]);
+
+    Http::assertSentCount(1);
+    expect(DeploymentConnection::query()->count())->toBe(0);
+})->with('deployment OAuth providers');
+
+it('refuses OAuth identities without a usable provider identifier', function (GitProviderType $provider): void {
+    $timeouts = [];
+    config(['capell-deployments.http_timeout' => '3']);
+    Http::fake(function (ClientRequest $request, array $options) use (&$timeouts): PromiseInterface {
+        $timeouts[] = $options['timeout'];
+
+        return Http::response(str_ends_with($request->url(), '/user') ? 'null' : ['access_token' => 'valid-token']);
+    });
+    $state = CreateOAuthStateAction::run($provider, 'acme', 'app');
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, [
+        'code' => 'code', 'state' => $state,
+    ]))->assertSessionHas('errors', fn (ViewErrorBag $errors): bool => $errors->all() === [__('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => $provider->getLabel()])]);
+
+    expect(DeploymentConnection::query()->count())->toBe(0)
+        ->and($timeouts)->toBe([3, 3]);
+    Http::assertSentCount(2);
+})->with('deployment OAuth providers');
+
+it('handles OAuth timeouts without persisting a partial connection', function (GitProviderType $provider, string $phase): void {
+    $logger = Log::spy();
+    Http::fake(function (ClientRequest $request) use ($phase): PromiseInterface {
+        if ($phase === 'token' || str_ends_with($request->url(), '/user')) {
+            throw new ConnectionException('Timed out');
+        }
+
+        return Http::response(['access_token' => 'valid-token']);
+    });
+    $state = CreateOAuthStateAction::run($provider, 'acme', 'app');
+    $errorKey = $phase === 'token' ? 'oauth_failed' : 'oauth_user_failed';
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, [
+        'code' => 'code', 'state' => $state,
+    ]))->assertSessionHas('errors', fn (ViewErrorBag $errors): bool => $errors->all() === [__('capell-deployments::plugins.deployment_connection.' . $errorKey, ['provider' => $provider->getLabel()])]);
+
+    $logger->shouldHaveReceived('warning')->once()->with(
+        'capell-deployments: ' . $provider->getLabel() . ' OAuth ' . $phase . ' request failed',
+        ['error' => 'Timed out'],
+    );
+    expect(DeploymentConnection::query()->count())->toBe(0);
+})->with('deployment OAuth providers')->with(['token', 'user']);

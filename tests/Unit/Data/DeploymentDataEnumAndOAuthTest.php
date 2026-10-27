@@ -100,3 +100,23 @@ it('defines deployment enum labels and health metadata', function (): void {
         ->and(InstallPolicy::PullRequestAutoMerge->getLabel())->toBe('Pull request, auto-merge on green CI (recommended)')
         ->and(InstallPolicy::PullRequestManual->getLabel())->toBe('Pull request, manual review (most cautious)');
 });
+
+it('restores publication results serialised before requirement previews were introduced', function (): void {
+    $properties = [
+        'provider' => GitProviderType::GitHub,
+        'pullRequestUrl' => null,
+        'commitSha' => null,
+        'pullRequestId' => null,
+        'dryRun' => true,
+        'branchName' => null,
+    ];
+    $class = PublishComposerChangeResultData::class;
+    $payload = sprintf('O:%d:"%s"%s', strlen($class), $class, substr(serialize($properties), 1));
+    $result = unserialize($payload, ['allowed_classes' => [$class, GitProviderType::class]]);
+    throw_unless($result instanceof PublishComposerChangeResultData, RuntimeException::class);
+
+    expect($result->provider)->toBe(GitProviderType::GitHub)
+        ->and($result->dryRun)->toBeTrue()
+        ->and($result->requirementPreview)->toBeNull()
+        ->and($result->toArray()['requirementPreview'])->toBeNull();
+});

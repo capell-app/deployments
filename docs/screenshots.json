@@ -8,16 +8,16 @@
     "entries": [
         {
             "id": "deployment-connection-page",
-            "title": "Deployment connection page before a repository is connected.",
+            "title": "Deployment connection page with a connected repository and recent publications.",
             "package": "deployments",
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "DeploymentConnectionPage",
             "required": true,
             "url": "/deployments/deployment-connection",
-            "notes": "Capture as a user with View:DeploymentConnectionPage. This committed capture shows the pre-connection state with GitHub, GitLab, and Bitbucket OAuth entry points.",
+            "notes": "Capture as a user with View:DeploymentConnectionPage. This committed capture shows the connected GitHub repository and recent publications, including a requirement-change preview. The saved image predates the preview label and check descriptions.",
             "screenshotPath": "packages/deployments/docs/screenshots/deployment-connection-page.png",
-            "useCase": "An operator starts the Git provider OAuth flow used to connect the repository for package install pull requests.",
+            "useCase": "An operator confirms the connected Git repository and reviews recent Composer requirement publication attempts.",
             "darkScreenshotPath": "packages/deployments/docs/screenshots/deployment-connection-page-dark.png"
         },
         {
@@ -75,7 +75,7 @@
         },
         {
             "id": "deployments-admin-sidebar-menu-open",
-            "title": "Deployment connection page before a repository is connected with admin sidebar menu open.",
+            "title": "Deployment connection page with a connected repository, recent publications, and admin sidebar menu open.",
             "package": "deployments",
             "surface": "admin",
             "targetType": "admin-surface",
@@ -83,9 +83,9 @@
             "url": "/deployments/deployment-connection",
             "waitFor": "body",
             "required": false,
-            "notes": "Capture as a user with View:DeploymentConnectionPage. This committed capture shows the pre-connection state with GitHub, GitLab, and Bitbucket OAuth entry points. Capture this same admin surface with the fully collapsible sidebar opened.",
+            "notes": "Capture as a user with View:DeploymentConnectionPage. This committed capture shows the connected GitHub repository and recent publications, including a requirement-change preview, with the fully collapsible sidebar opened. The saved image predates the preview label and check descriptions.",
             "screenshotPath": "packages/deployments/docs/screenshots/deployments-admin-sidebar-menu-open.png",
-            "useCase": "An operator starts the Git provider OAuth flow used to connect the repository for package install pull requests.",
+            "useCase": "An operator confirms the connected Git repository and reviews recent Composer requirement publication attempts with the admin navigation visible.",
             "darkScreenshotPath": "packages/deployments/docs/screenshots/deployments-admin-sidebar-menu-open-dark.png",
             "interactions": [
                 {

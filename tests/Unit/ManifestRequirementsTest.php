@@ -149,6 +149,13 @@ it('keeps marketplace screenshots aligned with committed deployment media', func
 
         throw_unless(is_string($screenshotPath), RuntimeException::class, 'Required deployments screenshot entries must declare a screenshot path.');
 
+        // Match gallery-quality.cjs: illustrative captures are documentation only.
+        $fixtureKind = $contractEntry['fixtureKind'] ?? null;
+
+        if (is_string($fixtureKind) && str_starts_with($fixtureKind, 'illustrative-')) {
+            continue;
+        }
+
         $requiredScreenshotPaths[] = str_replace('packages/deployments/', '', $screenshotPath);
 
         $darkScreenshotPath = $contractEntry['darkScreenshotPath'] ?? null;

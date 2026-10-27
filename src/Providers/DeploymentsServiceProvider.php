@@ -38,7 +38,8 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
             ->hasViews(self::$name)
             ->hasTranslations()
             ->hasCommand(SeedDeploymentsScreenshotFixtureCommand::class)
-            ->hasMigration('2026_07_12_000001_create_deployment_publication_authorizations_table');
+            ->hasMigration('2026_07_12_000001_create_deployment_publication_authorizations_table')
+            ->hasMigration('2026_10_22_000001_add_check_evidence_version_to_deployment_publications');
     }
 
     #[Override]

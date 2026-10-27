@@ -27,7 +27,9 @@ final class CancelDeploymentPublicationAction
 
         throw_if($publication->pull_request_id === null, LogicException::class, 'Only pull-request deployment publications can be cancelled.');
 
-        if (in_array($publication->status, ['cancelled', 'dry_run', 'success'], true)) {
+        if ($publication->dry_run
+            || in_array($publication->status, ['cancelled', 'dry_run'], true)
+            || ($publication->status === 'success' && ! $publication->hasUnverifiedSuccess())) {
             return $publication;
         }
 

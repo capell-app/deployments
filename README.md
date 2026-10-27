@@ -29,15 +29,15 @@ Status details:
 
 Screenshot contract: `docs/screenshots.json`.
 
-![Deployment connection page before a repository is connected](docs/screenshots/deployment-connection-page.png)
+![Deployment connection page with a connected repository and recent publications](docs/screenshots/deployment-connection-page.png)
 
 ![Deployment connection page with a repository connected](docs/screenshots/deployment-connected-repository.png)
 
-- Deployment connection page before a repository is connected (admin, required evidence).
+- Deployment connection page with a connected repository and recent publications (admin, required evidence).
 - Deployment connection page with a repository connected (admin, supplementary evidence).
 - Deployment publication history (admin, supplementary evidence).
 - Deployment connection dashboard widget (admin, supplementary evidence).
-- Deployment connection page before a repository is connected with admin sidebar menu open (admin, supplementary evidence).
+- Deployment connection page with a connected repository, recent publications, and admin sidebar menu open (admin, supplementary evidence).
 
 ## Technical Shape
 
@@ -54,6 +54,7 @@ Screenshot contract: `docs/screenshots.json`.
 - `packages/deployments/database/migrations/2026_05_10_190845_01_create_deployment_connections_table.php`
 - `packages/deployments/database/migrations/2026_06_07_090000_02_create_deployment_publications_table.php`
 - `packages/deployments/database/migrations/2026_07_12_000001_create_deployment_publication_authorizations_table.php`
+- `packages/deployments/database/migrations/2026_10_22_000001_add_check_evidence_version_to_deployment_publications.php`
 
 ### Models
 
@@ -132,7 +133,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 - Required tables: `deployment_connections`, `deployment_publications`, `deployment_publication_authorizations`.
 - Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
-- Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`.
+- Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`, `2026_10_22_000001_add_check_evidence_version_to_deployment_publications.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: migrations declare cascade-on-delete relationships; no timed pruning or retention schedule is declared in `capell.json`.
 
@@ -170,6 +171,12 @@ Screenshot contract: `docs/screenshots.json`.
 
 1. Install the package: `composer require capell-app/deployments`.
 2. Open the package admin surface at `/admin/deployments/deployment-connection` and confirm Deployments is available.
+
+## Upgrading
+
+No manual steps between minor versions.
+
+Read [CHANGELOG.md](CHANGELOG.md) before upgrading.
 
 ## Next Steps
 

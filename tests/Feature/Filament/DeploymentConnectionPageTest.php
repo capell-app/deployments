@@ -180,7 +180,7 @@ it('queues stale provider status refreshes instead of making provider requests w
     );
 });
 
-it('allows connection managers to cancel pending pull request publications', function (): void {
+it('allows connection managers to cancel unverified pull request publications', function (string $status): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
     $provider = new FakeComposerPublisher;
     app()->instance(GitHubProvider::class, $provider);
@@ -196,18 +196,66 @@ it('allows connection managers to cancel pending pull request publications', fun
         'commit_sha' => 'commit-sha',
         'pull_request_id' => 789,
         'pull_request_url' => 'https://github.test/pull/789',
-        'status' => 'pending',
+        'status' => $status,
+        'check_evidence_version' => null,
         'dry_run' => false,
         'status_checked_at' => null,
     ]);
 
     $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
 
-    (new DeploymentConnectionPage)->cancelPublication(
+    $page = new DeploymentConnectionPage;
+    expect($page->canCancelPublication($publication))->toBeTrue();
+
+    $page->cancelPublication(
         deploymentConnectionPageModelKey($connection),
         deploymentConnectionPageModelKey($publication),
     );
 
     expect($publication->refresh()->status)->toBe('cancelled')
         ->and($provider->closedPullRequestIds)->toBe([789]);
+})->with(['pending', 'success']);
+
+it('names repository check evidence separately from runtime deployment in the publication UI', function (): void {
+    $this->actingAsAdmin();
+    Queue::fake();
+    DeploymentConnection::factory()->github()->create(['is_active' => true]);
+    Livewire::test(DeploymentConnectionPage::class)
+        ->assertSee(__('capell-deployments::plugins.deployment_connection.checks_evidence'));
 });
+
+it('queues legacy successes for revalidation and displays them as pending', function (): void {
+    Queue::fake();
+    $connection = DeploymentConnection::factory()->github()->create(['is_active' => true]);
+    $publication = DeploymentPublication::query()->create([
+        'deployment_connection_id' => $connection->id, 'provider' => $connection->provider,
+        'repo_owner' => $connection->repo_owner, 'repo_name' => $connection->repo_name,
+        'composer_package' => 'capell/legacy', 'commit_sha' => 'legacy-sha', 'status' => 'success',
+        'dry_run' => false, 'status_checked_at' => now(),
+    ]);
+    $publications = (new DeploymentConnectionPage)->getRecentPublications($connection);
+    expect($publications->first()?->statusLabel())->toBe(__('capell-deployments::plugins.deployment_connection.publish_statuses.pending'));
+    Queue::assertPushed(RefreshDeploymentPublicationStatusJob::class, fn (RefreshDeploymentPublicationStatusJob $job): bool => $job->publicationId === $publication->getKey());
+    $publication->forceFill(['check_evidence_version' => DeploymentPublication::CHECK_EVIDENCE_VERSION])->save();
+    expect($publication->refresh()->statusLabel())->toBe(__('capell-deployments::plugins.deployment_connection.publish_statuses.success'))
+        ->and($publication->needsEvidenceRefresh())->toBeFalse();
+});
+
+it('keeps terminal and dry-run publications unavailable for cancellation', function (string $status, ?int $evidenceVersion, bool $dryRun): void {
+    Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
+    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    $publication = new DeploymentPublication([
+        'pull_request_id' => 789,
+        'status' => $status,
+        'check_evidence_version' => $evidenceVersion,
+        'dry_run' => $dryRun,
+    ]);
+
+    expect((new DeploymentConnectionPage)->canCancelPublication($publication))->toBeFalse();
+})->with([
+    'verified success' => ['success', DeploymentPublication::CHECK_EVIDENCE_VERSION, false],
+    'cancelled' => ['cancelled', null, false],
+    'dry-run status' => ['dry_run', null, true],
+    'dry-run legacy success' => ['success', null, true],
+    'dry-run pending' => ['pending', null, true],
+]);

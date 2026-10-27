@@ -15,6 +15,7 @@ it('reads a file from the repo', function (): void {
     ]);
 
     Http::fake([
+        'api.github.com/repos/acme/app/commits/*/status' => Http::response(['total_count' => 0, 'statuses' => []]),
         'api.github.com/repos/acme/app/contents/composer.json' => Http::response([
             'sha' => 'abc123',
             'content' => base64_encode('{"name":"acme/app"}') . "\n",
@@ -35,6 +36,7 @@ it('opens a pull request and returns PullRequestData', function (): void {
     ]);
 
     Http::fake([
+        'api.github.com/repos/acme/app/commits/*/status' => Http::response(['total_count' => 0, 'statuses' => []]),
         'api.github.com/repos/acme/app/pulls' => Http::response([
             'number' => 42,
             'html_url' => 'https://github.com/acme/app/pull/42',
@@ -64,6 +66,7 @@ it('enables auto-merge via GraphQL', function (): void {
     ]);
 
     Http::fake([
+        'api.github.com/repos/acme/app/commits/*/status' => Http::response(['total_count' => 0, 'statuses' => []]),
         'api.github.com/graphql' => Http::response([
             'data' => [
                 'repository' => ['pullRequest' => ['id' => 'PR_abc']],
@@ -83,6 +86,7 @@ it('returns pending when check runs are still in progress', function (): void {
     ]);
 
     Http::fake([
+        'api.github.com/repos/acme/app/commits/*/status' => Http::response(['total_count' => 0, 'statuses' => []]),
         'api.github.com/repos/acme/app/commits/sha123/check-runs' => Http::response([
             'check_runs' => [
                 ['conclusion' => null, 'status' => 'in_progress'],
@@ -103,7 +107,9 @@ it('returns failure or success from GitHub check runs', function (array $checkRu
     ]);
 
     Http::fake([
+        'api.github.com/repos/acme/app/commits/*/status' => Http::response(['total_count' => 0, 'statuses' => []]),
         'api.github.com/repos/acme/app/commits/*/check-runs' => Http::response([
+            'total_count' => count($checkRuns),
             'check_runs' => $checkRuns,
         ]),
     ]);
@@ -133,6 +139,7 @@ it('creates branches, closes pull requests, and fetches pull request details on 
     ]);
 
     Http::fake([
+        'api.github.com/repos/acme/app/commits/*/status' => Http::response(['total_count' => 0, 'statuses' => []]),
         'api.github.com/repos/acme/app/git/refs' => Http::response([], 201),
         'api.github.com/repos/acme/app/pulls/42' => Http::sequence()
             ->push([
@@ -165,6 +172,7 @@ it('commits files to an existing GitHub branch using git objects', function (): 
     ]);
 
     Http::fake([
+        'api.github.com/repos/acme/app/commits/*/status' => Http::response(['total_count' => 0, 'statuses' => []]),
         'api.github.com/repos/acme/app/branches/main' => Http::response([
             'commit' => [
                 'sha' => 'latest-sha',

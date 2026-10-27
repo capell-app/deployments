@@ -67,6 +67,7 @@ final class SeedDeploymentsScreenshotFixtureAction
                     'pull_request_url' => $pullRequestId === null ? null : 'https://github.com/northwind/capell-site/pull/' . $pullRequestId,
                     'status' => $status,
                     'dry_run' => $dryRun,
+                    'check_evidence_version' => $dryRun ? null : DeploymentPublication::CHECK_EVIDENCE_VERSION,
                     'status_checked_at' => $checkedAt->subMinutes($index * 30),
                 ],
             );

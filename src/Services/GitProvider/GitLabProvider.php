@@ -12,6 +12,7 @@ use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
+use Override;
 
 final class GitLabProvider extends AbstractGitProvider implements GitProviderContract
 {
@@ -49,12 +50,12 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
                 ->get(sprintf('/projects/%s/repository/branches/%s', $encodedProject, $encodedBranch))
                 ->throw()
                 ->json();
-        } catch (RequestException $exception) {
-            if ($exception->response->status() === 404) {
+        } catch (RequestException $requestException) {
+            if ($requestException->response->status() === 404) {
                 throw DeploymentBranchNotFoundException::forBranch($branch);
             }
 
-            throw $exception;
+            throw $requestException;
         }
 
         return (string) $response['commit']['id'];
@@ -180,24 +181,24 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
             ->throw();
     }
 
+    #[Override]
     public function getDeployStatus(DeploymentConnection $conn, string $commitSha): string
     {
-        $encodedProject = urlencode($conn->repoCoordinate());
-
-        $statuses = $this->client($conn, retry: true)
-            ->get(sprintf('/projects/%s/repository/commits/%s/statuses', $encodedProject, $commitSha))
-            ->throw()
-            ->json();
-        $statuses = $this->responseList($statuses);
+        $evidence = $this->evidencePages($this->client($conn, retry: true), sprintf('/projects/%s/repository/commits/%s/statuses', urlencode($conn->repoCoordinate()), $commitSha), 'gitlab', null, null);
+        $statuses = $evidence['items'];
 
         foreach ($statuses as $status) {
-            if (($status['status'] ?? null) === 'failed') {
+            if (in_array($status['status'] ?? null, ['failed', 'canceled', 'skipped'], true)) {
                 return 'failure';
             }
         }
 
+        if ($statuses === [] || ! $evidence['complete']) {
+            return 'pending';
+        }
+
         foreach ($statuses as $status) {
-            if (in_array($status['status'] ?? null, ['running', 'pending'], true)) {
+            if (($status['status'] ?? null) !== 'success') {
                 return 'pending';
             }
         }

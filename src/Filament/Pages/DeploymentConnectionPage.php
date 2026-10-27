@@ -125,16 +125,13 @@ final class DeploymentConnectionPage extends Page
             ->limit(5)
             ->get()
             ->each(function (DeploymentPublication $publication): void {
-                if ($publication->commit_sha === null
-                    || $publication->dry_run
-                    || in_array($publication->status, ['failure', 'success'], true)
-                    || $publication->status_checked_at?->isAfter(now()->subMinutes(5)) === true) {
+                if (! $publication->needsEvidenceRefresh()) {
                     return;
                 }
 
                 $publicationId = $publication->getKey();
                 throw_unless(is_int($publicationId), RuntimeException::class, 'Deployment publication must have an integer key.');
-                RefreshDeploymentPublicationStatusJob::dispatch($publicationId);
+                dispatch(new RefreshDeploymentPublicationStatusJob($publicationId));
             });
     }
 
@@ -288,7 +285,8 @@ final class DeploymentConnectionPage extends Page
         return self::canManageConnections()
             && $publication->pull_request_id !== null
             && ! $publication->dry_run
-            && ! in_array($publication->status, ['cancelled', 'success'], true);
+            && ! in_array($publication->status, ['cancelled', 'dry_run'], true)
+            && ($publication->status !== 'success' || $publication->hasUnverifiedSuccess());
     }
 
     private static function viewPermission(): string

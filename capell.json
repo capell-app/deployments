@@ -6,7 +6,7 @@
     "kind": "package",
     "capellApiVersion": "^1.0",
     "version": "1.0.0",
-    "description": "Deployments lets site operators connect GitHub, GitLab, or Bitbucket repositories from the Capell admin and publish Composer requirement changes without server shell access. OAuth-backed connections store encrypted tokens, remember the repository owner/name, and let extension install flows open pull requests, auto-merge them, or make direct commits according to policy. It is the Operations bundle bridge between Marketplace installs and reviewed repository changes.",
+    "description": "Connect GitHub, GitLab or Bitbucket repositories and publish authorised Composer requirement changes through a pull request, merge or direct commit policy. Review connection health and publication history from the admin.",
     "product": {
         "group": "Capell Operations",
         "tier": "premium",

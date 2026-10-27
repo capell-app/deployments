@@ -27,7 +27,11 @@ The standard publishing integration refuses to guess when more than one active r
 
 ## Publication lifecycle and recovery
 
-Package publication starts from another authorised workflow; **Deployment Repository** has no general-purpose deploy button. The page shows the five most recent Composer publications per connection, including package and constraint, status, branch, commit or pull-request reference, and time. Non-final provider status is refreshed when the page is viewed, no more than once every five minutes. A **dry run** validates and records the proposed Composer change without writing it to the provider.
+Package publication starts from another authorised workflow; **Deployment Repository** has no general-purpose deploy button. The page shows the five most recent Composer publications per connection, including package and constraint, status, branch, commit or pull-request reference, and time. Non-final provider status is refreshed when the page is viewed, no more than once every five minutes. A **Requirement-change preview** (the stored `dry_run` status) reads `composer.json`, validates the package name and version constraint syntax and any supplied repository URL against host policy, and prepares the proposed JSON change without writing it to the provider. The result includes the proposed `RepoFile`; the history shows the package and constraint alongside the performed and remaining checks. It does not run Composer dependency resolution, update the lockfile, install packages, exercise package lifecycle, run tests or deploy. A syntactically valid requirement can still conflict with the host. Complete these steps in the host's [verification workflow](#host-verification-workflow) before relying on compatibility.
+
+### Host verification workflow
+
+Review the proposed requirement against the host repository, run Composer dependency resolution there and review the resulting lockfile, then run the host's installation/lifecycle checks and tests before deployment. Use that repository's documented CI and deployment checks; this package does not supply or attest those checks. Host publish hooks can add checks, but the default preview does not claim them.
 
 You can cancel a non-final pull-request publication while it still has a provider pull request. Cancellation closes that pull request and marks the Capell record cancelled; it cannot cancel a direct commit or a successful publication, and it is not a rollback.
 

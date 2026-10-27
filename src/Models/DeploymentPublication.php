@@ -24,6 +24,7 @@ use Override;
  * @property int|null $pull_request_id
  * @property string|null $pull_request_url
  * @property string $status
+ * @property int|null $check_evidence_version
  * @property bool $dry_run
  * @property CarbonImmutable|null $status_checked_at
  * @property CarbonImmutable|null $created_at
@@ -33,6 +34,8 @@ final class DeploymentPublication extends Model
 {
     /** @use HasFactory<Factory<static>> */
     use HasFactory;
+
+    public const int CHECK_EVIDENCE_VERSION = 1;
 
     /** @var list<string> */
     protected $fillable = [
@@ -49,11 +52,25 @@ final class DeploymentPublication extends Model
         'status',
         'dry_run',
         'status_checked_at',
+        'check_evidence_version',
     ];
 
     public function statusLabel(): string
     {
-        return (string) __('capell-deployments::plugins.deployment_connection.publish_statuses.' . $this->status);
+        return (string) __('capell-deployments::plugins.deployment_connection.publish_statuses.' . ($this->hasUnverifiedSuccess() ? 'pending' : $this->status));
+    }
+
+    public function hasUnverifiedSuccess(): bool
+    {
+        return $this->status === 'success' && $this->check_evidence_version !== self::CHECK_EVIDENCE_VERSION;
+    }
+
+    public function needsEvidenceRefresh(): bool
+    {
+        return $this->commit_sha !== null && ! $this->dry_run
+            && ! in_array($this->status, ['failure', 'cancelled', 'dry_run'], true)
+            && ($this->hasUnverifiedSuccess() || ($this->status !== 'success'
+                && ($this->status_checked_at === null || ! $this->status_checked_at->isAfter(now()->subMinutes(5)))));
     }
 
     #[Override]
@@ -62,6 +79,7 @@ final class DeploymentPublication extends Model
         return [
             'provider' => GitProviderType::class,
             'dry_run' => 'boolean',
+            'check_evidence_version' => 'integer',
             'status_checked_at' => 'datetime',
         ];
     }

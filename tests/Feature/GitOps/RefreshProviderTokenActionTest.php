@@ -7,6 +7,8 @@ use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Services\GitProvider\BitbucketProvider;
 use Capell\Deployments\Services\GitProvider\GitLabProvider;
+use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
 
@@ -80,4 +82,76 @@ it('keeps the existing token when refresh response is invalid', function (): voi
 
     expect($refreshed->access_token_encrypted)->toBe('expired-access-token')
         ->and($refreshed->refresh_token_encrypted)->toBe('refresh-token');
+});
+
+it('refreshes expiring Bitbucket credentials using client authentication and preserves an unrotated refresh token', function (): void {
+    $this->freezeTime();
+    config([
+        'capell-deployments.oauth.bitbucket.client_id' => 'client-id',
+        'capell-deployments.oauth.bitbucket.client_secret' => 'client-secret',
+        'capell-deployments.http_timeout' => '4',
+    ]);
+    $connection = DeploymentConnection::factory()->bitbucket()->create([
+        'access_token_encrypted' => 'old-access',
+        'refresh_token_encrypted' => 'retained-refresh',
+        'token_expires_at' => now()->addSeconds(30),
+    ]);
+    $timeouts = [];
+    Http::fake(function (ClientRequest $request, array $options) use (&$timeouts): PromiseInterface {
+        $timeouts[] = $options['timeout'];
+
+        return Http::response(['access_token' => 'new-access', 'expires_in' => '120']);
+    });
+
+    $result = RefreshProviderTokenAction::run($connection);
+
+    expect($result->access_token_encrypted)->toBe('new-access')
+        ->and($result->refresh_token_encrypted)->toBe('retained-refresh')
+        ->and($result->token_expires_at?->getTimestamp())->toBe(now()->addSeconds(120)->getTimestamp())
+        ->and($connection->fresh()?->access_token_encrypted)->toBe('new-access')
+        ->and($timeouts)->toBe([4]);
+    Http::assertSent(fn (ClientRequest $request): bool => $request->url() === 'https://bitbucket.org/site/oauth2/access_token'
+        && $request->hasHeader('Authorization', 'Basic ' . base64_encode('client-id:client-secret'))
+        && $request['grant_type'] === 'refresh_token'
+        && $request['refresh_token'] === 'retained-refresh');
+});
+
+it('preserves stored Bitbucket credentials when the token refresh cannot complete', function (string $failure): void {
+    $connection = DeploymentConnection::factory()->bitbucket()->create([
+        'access_token_encrypted' => 'old-access',
+        'refresh_token_encrypted' => 'old-refresh',
+        'token_expires_at' => now()->subMinute(),
+    ]);
+    $expiry = $connection->token_expires_at?->getTimestamp();
+    config([
+        'capell-deployments.oauth.bitbucket.client_id' => null,
+        'capell-deployments.oauth.bitbucket.client_secret' => null,
+        'capell-deployments.http_timeout' => 'invalid',
+    ]);
+    Http::fake(function () use ($failure): PromiseInterface {
+        if ($failure === 'timeout') {
+            throw new ConnectionException('Timed out');
+        }
+
+        return $failure === 'http error'
+            ? Http::response(['error' => 'invalid_grant'], 400)
+            : Http::response('null');
+    });
+
+    $result = RefreshProviderTokenAction::run($connection)->fresh();
+
+    expect($result?->access_token_encrypted)->toBe('old-access')
+        ->and($result?->refresh_token_encrypted)->toBe('old-refresh')
+        ->and($result?->token_expires_at?->getTimestamp())->toBe($expiry);
+})->with(['timeout', 'http error', 'invalid response']);
+
+it('does not attempt token refresh when the expiry is unknown', function (): void {
+    $connection = DeploymentConnection::factory()->bitbucket()->create([
+        'refresh_token_encrypted' => 'refresh-token',
+        'token_expires_at' => null,
+    ]);
+    Http::fake();
+
+    expect(RefreshProviderTokenAction::run($connection))->toBe($connection);
+    Http::assertNothingSent();
 });

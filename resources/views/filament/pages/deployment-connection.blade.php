@@ -96,6 +96,8 @@
                         {{ __('capell-deployments::plugins.deployment_connection.recent_publishes') }}
                     </h4>
 
+                    <p class="mt-2 text-sm text-gray-500">{{ __('capell-deployments::plugins.deployment_connection.checks_evidence') }}</p>
+
                     @if ($recentPublications->isEmpty())
                         <p class="mt-2 text-sm text-gray-500">
                             {{ __('capell-deployments::plugins.deployment_connection.no_recent_publishes') }}
@@ -143,6 +145,14 @@
                                                 class="py-3 pr-4 text-gray-600 dark:text-gray-300"
                                             >
                                                 {{ $publication->statusLabel() }}
+                                                @if ($publication->dry_run)
+                                                    <p class="mt-2 text-xs">
+                                                        {{ __('capell-deployments::plugins.deployment_connection.preview_checks') }}
+                                                    </p>
+                                                    <p class="mt-2 text-xs">
+                                                        {{ __('capell-deployments::plugins.deployment_connection.preview_remaining_checks') }}
+                                                    </p>
+                                                @endif
                                             </td>
                                             <td
                                                 class="py-3 pr-4 text-gray-600 dark:text-gray-300"

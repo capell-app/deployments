@@ -60,9 +60,10 @@ it('returns success when all pipeline statuses pass', function (): void {
 
     Http::fake([
         'api.bitbucket.org/2.0/repositories/acme/app/commit/*/statuses' => Http::response([
+            'size' => 2,
             'values' => [
-                ['state' => 'SUCCESSFUL'],
-                ['state' => 'SUCCESSFUL'],
+                ['key' => 'build', 'state' => 'SUCCESSFUL'],
+                ['key' => 'lint', 'state' => 'SUCCESSFUL'],
             ],
         ]),
     ]);

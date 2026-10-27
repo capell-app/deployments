@@ -45,7 +45,7 @@ final class DeploymentsHealthCheck implements ChecksExtensionHealth
         $tableExists = $this->hasConnectionTable();
 
         return new DoctorCheckResultData(
-            label: 'Deployments storage table',
+            label: 'Deployments: database table present',
             passed: $tableExists,
             message: $tableExists
                 ? 'The deployment_connections table is present.'
@@ -53,6 +53,7 @@ final class DeploymentsHealthCheck implements ChecksExtensionHealth
             remediation: $tableExists
                 ? null
                 : 'Run the Capell migrations to create the deployment_connections table.',
+            id: 'legacy.deployments.storage.table',
         );
     }
 
@@ -66,7 +67,7 @@ final class DeploymentsHealthCheck implements ChecksExtensionHealth
         $configuredProviders = $this->configuredProviderNames();
 
         return new DoctorCheckResultData(
-            label: 'Deployments OAuth provider configuration',
+            label: 'Deployments: OAuth credentials configured',
             passed: $configuredProviders !== [],
             message: $configuredProviders === []
                 ? 'No Git provider OAuth client is configured; repositories cannot be connected.'
@@ -74,6 +75,7 @@ final class DeploymentsHealthCheck implements ChecksExtensionHealth
             remediation: $configuredProviders === []
                 ? 'Set a CAPELL_<PROVIDER>_CLIENT_ID and CAPELL_<PROVIDER>_CLIENT_SECRET for at least one Git provider.'
                 : null,
+            id: 'legacy.deployments.oauth.provider.configuration',
         );
     }
 

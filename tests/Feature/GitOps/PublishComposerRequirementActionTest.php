@@ -16,6 +16,7 @@ use Capell\Deployments\Data\RepoFile;
 use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Events\DeploymentPublishFailed;
 use Capell\Deployments\Events\DeploymentPublishSucceeded;
+use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Capell\Deployments\Models\DeploymentPublicationAuthorization;
@@ -26,6 +27,7 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
@@ -199,7 +201,7 @@ it('runs deployment publish hooks around successful publishes', function (): voi
     );
     $calls = [];
 
-    $hooks = app(DeploymentPublishHookRegistry::class);
+    $hooks = resolve(DeploymentPublishHookRegistry::class);
     $hooks->beforePublish(function (DeploymentConnection $hookConnection, ComposerRequirementData $hookRequirement) use (&$calls, $connection, $requirement): void {
         $calls[] = 'before:' . $hookRequirement->composerName;
 
@@ -285,7 +287,7 @@ it('emits a deployment publish failed event before rethrowing provider failures'
     );
     $calls = [];
 
-    app(DeploymentPublishHookRegistry::class)->publishFailed(function (
+    resolve(DeploymentPublishHookRegistry::class)->publishFailed(function (
         DeploymentConnection $hookConnection,
         ComposerRequirementData $hookRequirement,
         Throwable $exception,
@@ -383,9 +385,9 @@ it('does not create a branch when branch lookup fails for reasons other than mis
         ->and($provider->commits)->toBeEmpty();
 });
 
-it('leaves auto merge disabled when pull request health gates are not passing', function (): void {
+it('leaves auto merge disabled when pull request health gates are not passing', function (string $status): void {
     $provider = new FakeComposerPublisher;
-    $provider->deployStatus = 'pending';
+    $provider->deployStatus = $status;
 
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
@@ -404,10 +406,10 @@ it('leaves auto merge disabled when pull request health gates are not passing', 
     $publication = DeploymentPublication::query()->where('composer_package', 'capell/pr-extension')->firstOrFail();
 
     expect($result->commitSha)->toBe('commit-sha')
-        ->and($publication->status)->toBe('pending')
+        ->and($publication->status)->toBe($status)
         ->and($provider->deployStatusCommitShas)->toBe(['commit-sha'])
         ->and($provider->autoMergedPullRequestIds)->toBeEmpty();
-});
+})->with(['pending', 'failure']);
 
 it('reuses an open composer requirement pull request for the same package branch', function (): void {
     $provider = new FakeComposerPublisher;
@@ -445,7 +447,7 @@ it('reuses an open composer requirement pull request for the same package branch
         ->and($provider->autoMergedPullRequestIds)->toBe([456]);
 });
 
-it('cancels a pending pull-request publication through the provider', function (): void {
+it('cancels an unverified pull-request publication through the provider', function (string $status): void {
     $provider = new FakeComposerPublisher;
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create();
@@ -460,7 +462,8 @@ it('cancels a pending pull-request publication through the provider', function (
         'commit_sha' => 'commit-sha',
         'pull_request_id' => 789,
         'pull_request_url' => 'https://github.test/pull/789',
-        'status' => 'pending',
+        'status' => $status,
+        'check_evidence_version' => null,
         'dry_run' => false,
         'status_checked_at' => null,
     ]);
@@ -470,7 +473,7 @@ it('cancels a pending pull-request publication through the provider', function (
     expect($cancelled->status)->toBe('cancelled')
         ->and($cancelled->status_checked_at)->not->toBeNull()
         ->and($provider->closedPullRequestIds)->toBe([789]);
-});
+})->with(['pending', 'success']);
 
 it('bound composer publisher fails loudly when multiple active connections exist', function (): void {
     DeploymentConnection::factory()->github()->create();
@@ -494,3 +497,69 @@ function publishResolvedComposerChange(object $publisher, ComposerPublicationOpe
 
     return $publisher->publish($operation);
 }
+
+it('does not contact the provider or change guarded cancellation records', function (string $status, ?int $evidenceVersion, bool $dryRun): void {
+    $provider = new FakeComposerPublisher;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create();
+    $publication = DeploymentPublication::query()->create([
+        'deployment_connection_id' => $connection->id,
+        'provider' => $connection->provider,
+        'repo_owner' => $connection->repo_owner,
+        'repo_name' => $connection->repo_name,
+        'composer_package' => 'capell/guarded',
+        'commit_sha' => 'commit-sha',
+        'pull_request_id' => 789,
+        'status' => $status,
+        'check_evidence_version' => $evidenceVersion,
+        'dry_run' => $dryRun,
+        'status_checked_at' => null,
+    ]);
+
+    CancelDeploymentPublicationAction::run($publication, $connection);
+
+    expect($publication->refresh()->status)->toBe($status)
+        ->and($publication->status_checked_at)->toBeNull()
+        ->and($provider->closedPullRequestIds)->toBe([]);
+})->with([
+    'verified success' => ['success', DeploymentPublication::CHECK_EVIDENCE_VERSION, false],
+    'cancelled' => ['cancelled', null, false],
+    'dry-run status' => ['dry_run', null, true],
+    'dry-run legacy success' => ['success', null, true],
+    'dry-run pending' => ['pending', null, true],
+]);
+
+it('reports a requirement preview rather than compatibility for a valid but conflicting requirement', function (InstallPolicy $policy, bool $existing): void {
+    $provider = new FakeComposerPublisher;
+    if ($existing && $policy !== InstallPolicy::DirectCommit) {
+        $provider->existingPullRequest = new PullRequestData(123, 'https://github.test/pull/123', 'open', 'capell/add-extension-incompatible', 'main', 'old-sha', false);
+    }
+
+    $provider->composerContent = '{"require":{"php":"^8.3"},"conflict":{"capell/incompatible":"*"}}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => $policy]);
+    $requirement = new ComposerRequirementData('capell/incompatible', '^2.0');
+
+    $result = publishAuthorizedComposerRequirement($requirement, $connection, dryRun: true);
+
+    expect($result->dryRun)->toBeTrue()
+        ->and($provider->commits)->toBeEmpty()
+        ->and($provider->branches)->toBeEmpty()
+        ->and($provider->autoMergedPullRequestIds)->toBeEmpty()
+        ->and($result->requirementPreview)->toBeInstanceOf(RepoFile::class);
+    $preview = $result->requirementPreview;
+    throw_unless($preview instanceof RepoFile, RuntimeException::class);
+    $composer = json_decode($preview->content, true, flags: JSON_THROW_ON_ERROR);
+    throw_unless(is_array($composer) && is_array($composer['require'] ?? null) && is_array($composer['conflict'] ?? null), RuntimeException::class);
+    expect($composer['require']['capell/incompatible'])->toBe('^2.0')
+        ->and($composer['conflict']['capell/incompatible'])->toBe('*');
+    $publication = DeploymentPublication::query()->latest('id')->firstOrFail();
+    expect($publication->status)->toBe('dry_run')
+        ->and($publication->statusLabel())->toBe(__('capell-deployments::plugins.deployment_connection.publish_statuses.dry_run'));
+
+    Livewire::test(DeploymentConnectionPage::class)
+        ->assertSee(__('capell-deployments::plugins.deployment_connection.preview_checks'))
+        ->assertSee(__('capell-deployments::plugins.deployment_connection.preview_remaining_checks'))
+        ->assertSee('capell/incompatible')
+        ->assertSee('^2.0');
+})->with([InstallPolicy::DirectCommit, InstallPolicy::PullRequestManual, InstallPolicy::PullRequestAutoMerge])->with([true, false]);

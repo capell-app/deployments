@@ -3,9 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Deployments\Actions\SeedDeploymentsScreenshotFixtureAction;
+use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
+use Capell\Deployments\Jobs\RefreshDeploymentPublicationStatusJob;
+use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 function withDeploymentsScreenshotFixtureEnvironment(Closure $callback): void
 {
@@ -55,3 +60,19 @@ it('anchors screenshot dates to the current lifecycle', function (string $date):
         Date::setTestNow();
     }
 })->with(['2026-10-02 00:01:00', '2028-12-31 23:59:00']);
+
+it('keeps the seeded settled publications settled when the history is read, including after reseeding', function (): void {
+    Queue::fake();
+    Http::fake();
+
+    withDeploymentsScreenshotFixtureEnvironment(function (): void {
+        SeedDeploymentsScreenshotFixtureAction::run();
+        SeedDeploymentsScreenshotFixtureAction::run();
+    });
+
+    $publications = (new DeploymentConnectionPage)->getRecentPublications(DeploymentConnection::query()->firstOrFail());
+
+    expect($publications->firstWhere('composer_package', 'capell-app/blog')?->statusLabel())->toBe((string) __('capell-deployments::plugins.deployment_connection.publish_statuses.success'));
+    Queue::assertNotPushed(RefreshDeploymentPublicationStatusJob::class);
+    Http::assertNothingSent();
+});

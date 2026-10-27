@@ -9,6 +9,9 @@ use Spatie\LaravelData\Data;
 
 final class PublishComposerChangeResultData extends Data
 {
+    // A property default also initialises results restored from older serialised payloads.
+    public ?RepoFile $requirementPreview = null;
+
     public function __construct(
         public GitProviderType $provider,
         public ?string $pullRequestUrl = null,

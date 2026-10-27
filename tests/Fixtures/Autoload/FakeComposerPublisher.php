@@ -9,6 +9,7 @@ use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
 use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
+use Override;
 use RuntimeException;
 
 final class FakeComposerPublisher implements GitProviderContract
@@ -34,15 +35,19 @@ final class FakeComposerPublisher implements GitProviderContract
 
     public bool $failBranchLookup = false;
 
+    public string $composerContent = '{"require":{"php":"^8.3"}}';
+
+    #[Override]
     public function getFile(DeploymentConnection $conn, string $path): RepoFile
     {
         return new RepoFile(
             path: $path,
-            content: '{"require":{"php":"^8.3"}}',
+            content: $this->composerContent,
             sha: 'composer-sha',
         );
     }
 
+    #[Override]
     public function getBranchCommitSha(DeploymentConnection $conn, string $branch): string
     {
         if ($this->failBranchLookup && $branch !== $conn->default_branch) {
@@ -56,6 +61,7 @@ final class FakeComposerPublisher implements GitProviderContract
         return 'branch-commit-sha';
     }
 
+    #[Override]
     public function commitFiles(DeploymentConnection $conn, string $branch, string $commitMessage, array $files): string
     {
         $this->commits[] = [
@@ -67,6 +73,7 @@ final class FakeComposerPublisher implements GitProviderContract
         return 'commit-sha';
     }
 
+    #[Override]
     public function createBranch(DeploymentConnection $conn, string $branchName, string $fromCommitSha): void
     {
         $this->branches[] = [
@@ -75,6 +82,7 @@ final class FakeComposerPublisher implements GitProviderContract
         ];
     }
 
+    #[Override]
     public function openPullRequest(DeploymentConnection $conn, string $headBranch, string $title, string $body): PullRequestData
     {
         return new PullRequestData(
@@ -88,16 +96,19 @@ final class FakeComposerPublisher implements GitProviderContract
         );
     }
 
+    #[Override]
     public function findOpenPullRequestForBranch(DeploymentConnection $conn, string $headBranch): ?PullRequestData
     {
         return $this->existingPullRequest;
     }
 
+    #[Override]
     public function enableAutoMerge(DeploymentConnection $conn, int|string $pullRequestId): void
     {
         $this->autoMergedPullRequestIds[] = $pullRequestId;
     }
 
+    #[Override]
     public function getPullRequest(DeploymentConnection $conn, int|string $pullRequestId): PullRequestData
     {
         return $this->existingPullRequest ?? new PullRequestData(
@@ -111,11 +122,13 @@ final class FakeComposerPublisher implements GitProviderContract
         );
     }
 
+    #[Override]
     public function closePullRequest(DeploymentConnection $conn, int|string $pullRequestId): void
     {
         $this->closedPullRequestIds[] = $pullRequestId;
     }
 
+    #[Override]
     public function getDeployStatus(DeploymentConnection $conn, string $commitSha): string
     {
         $this->deployStatusCommitShas[] = $commitSha;

@@ -34,6 +34,7 @@ final class RecordDeploymentPublicationAction
             'pull_request_id' => $result->pullRequestId,
             'pull_request_url' => $result->pullRequestUrl,
             'status' => $result->dryRun ? 'dry_run' : $status,
+            'check_evidence_version' => $result->dryRun ? null : DeploymentPublication::CHECK_EVIDENCE_VERSION,
             'dry_run' => $result->dryRun,
             'status_checked_at' => $result->commitSha === null ? null : now(),
         ]);
