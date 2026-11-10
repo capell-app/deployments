@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Deployments\Models;
 
+use Capell\Core\Concerns\HasCapellTable;
 use Capell\Deployments\Enums\GitProviderType;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -32,6 +33,8 @@ use Override;
  */
 final class DeploymentPublication extends Model
 {
+    use HasCapellTable;
+
     /** @use HasFactory<Factory<static>> */
     use HasFactory;
 

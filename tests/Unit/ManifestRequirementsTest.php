@@ -103,9 +103,9 @@ it('describes authenticated oauth routes and all deployments http clients', func
 
     expect($security['publicSurface']['auth'] ?? null)->toBe('authenticated')
         ->and($security['publicSurface']['routeNames'] ?? [])->toBe([
-            'capell-deployments.oauth.bitbucket',
-            'capell-deployments.oauth.github',
-            'capell-deployments.oauth.gitlab',
+            'GET /capell/oauth/bitbucket/callback (capell-deployments.oauth.bitbucket)',
+            'GET /capell/oauth/github/callback (capell-deployments.oauth.github)',
+            'GET /capell/oauth/gitlab/callback (capell-deployments.oauth.gitlab)',
         ])
         ->and($security['externalHttpClients']['clients'] ?? [])->toContain(
             'Capell\\Deployments\\Actions\\RefreshProviderTokenAction',

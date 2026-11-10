@@ -24,7 +24,9 @@
         "conflicts": []
     },
     "providers": {
-        "metadata": [],
+        "metadata": [
+            "Capell\\Deployments\\Providers\\MigrationMetadataServiceProvider"
+        ],
         "install": [
             "Capell\\Deployments\\Providers\\DeploymentsServiceProvider"
         ],
@@ -92,9 +94,9 @@
         "riskTier": "critical",
         "publicSurface": {
             "routeNames": [
-                "capell-deployments.oauth.bitbucket",
-                "capell-deployments.oauth.github",
-                "capell-deployments.oauth.gitlab"
+                "GET /capell/oauth/bitbucket/callback (capell-deployments.oauth.bitbucket)",
+                "GET /capell/oauth/github/callback (capell-deployments.oauth.github)",
+                "GET /capell/oauth/gitlab/callback (capell-deployments.oauth.gitlab)"
             ],
             "auth": "authenticated",
             "csrfExemptRoutes": [],
@@ -173,6 +175,22 @@
     },
     "marketplace": {
         "summary": "Connect a Git repository once, then install or update Capell extensions from admin workflows that publish composer.json changes as reviewed pull requests.",
+        "problem": "Our operators need a controlled way to change extension requirements in the site repository.",
+        "outcome": "Our repository has extension requirement changes published under its selected policy.",
+        "faq": [
+            {
+                "question": "Which repository hosts can be connected?",
+                "answer": "The package supports GitHub, GitLab and Bitbucket repositories."
+            },
+            {
+                "question": "Is a pull request the only publication option?",
+                "answer": "The selected repository policy can publish through a pull request, merge or direct commit."
+            },
+            {
+                "question": "Where can operators inspect previous changes?",
+                "answer": "Operators can review publication history on the admin page."
+            }
+        ],
         "screenshots": [
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",

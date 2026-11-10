@@ -1,6 +1,6 @@
 {
     "whatThisPluginAdds": {
-        "text": "Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes authorized Composer requirement changes through the selected repository policy.",
+        "text": "Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes authorised Composer requirement changes through the selected repository policy.",
         "evidence": [
             "capell.json",
             "routes/oauth.php",
@@ -19,7 +19,7 @@
     },
     "whyItMatters": {
         "developers": {
-            "text": "Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behavior behind a common contract.",
+            "text": "Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behaviour behind a common contract.",
             "evidence": [
                 "src/Contracts/GitProviderContract.php",
                 "src/Actions/OAuth/ValidateOAuthStateAction.php",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Deployments\Filament\Pages;
 
 use BackedEnum;
+use Capell\Core\Support\TableName;
 use Capell\Deployments\Actions\CancelDeploymentPublicationAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
 use Capell\Deployments\Enums\GitProviderType;
@@ -99,7 +100,7 @@ final class DeploymentConnectionPage extends Page
             return $this->connections;
         }
 
-        if (! Schema::hasTable('deployment_connections')) {
+        if (! Schema::hasTable(TableName::resolve('deployment_connections'))) {
             $this->connections = [];
 
             return $this->connections;
@@ -115,7 +116,7 @@ final class DeploymentConnectionPage extends Page
      */
     public function getRecentPublications(DeploymentConnection $connection): Collection
     {
-        if (! Schema::hasTable('deployment_publications')) {
+        if (! Schema::hasTable(TableName::resolve('deployment_publications'))) {
             return collect();
         }
 
@@ -239,7 +240,7 @@ final class DeploymentConnectionPage extends Page
     {
         $this->authorizeManageConnections();
 
-        if (! Schema::hasTable('deployment_connections')) {
+        if (! Schema::hasTable(TableName::resolve('deployment_connections'))) {
             return;
         }
 
@@ -258,7 +259,7 @@ final class DeploymentConnectionPage extends Page
     {
         $this->authorizeManageConnections();
 
-        if (! Schema::hasTable('deployment_connections') || ! Schema::hasTable('deployment_publications')) {
+        if (! Schema::hasTable(TableName::resolve('deployment_connections')) || ! Schema::hasTable(TableName::resolve('deployment_publications'))) {
             return;
         }
 

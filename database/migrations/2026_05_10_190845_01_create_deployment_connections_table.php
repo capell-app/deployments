@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -10,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('deployment_connections', function (Blueprint $table): void {
+        Schema::create(TableName::resolve('deployment_connections'), function (Blueprint $table): void {
             $table->id();
             $table->string('provider')->index();
             $table->string('repo_owner');
@@ -29,6 +30,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('deployment_connections');
+        Schema::dropIfExists(TableName::resolve('deployment_connections'));
     }
 };

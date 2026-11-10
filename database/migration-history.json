@@ -1,0 +1,32 @@
+{
+    "create_deployment_connections_table": {
+        "names": [
+            "2026_04_28_000010_create_deployment_connections_table",
+            "2026_05_10_190845_01_create_deployment_connections_table"
+        ],
+        "sha256": [
+            "434b978c787c43140eb5a633c9327b833d5171d4cbacd8957ac2c48ade170e1f",
+            "a38bb31d9a89b7998c85a2d8d8222ea88023012c903b58cbd53ceaf94e910734"
+        ]
+    },
+    "create_deployment_publication_authorizations_table": {
+        "names": [
+            "2026_07_12_000001_create_deployment_publication_authorizations_table"
+        ],
+        "sha256": [
+            "c8ff4f15924b6bb300948369c5a993b1b9648d6a760cc440b25721562bcd6a24",
+            "dd388f6381b75b47a980ee16f7c5e76a9bf92bc2c6a568e4927d8872d2ae5dc1",
+            "f6e5434c56b280c320f499939c131e8e27ece86115b2d4033f4746acaf466147"
+        ]
+    },
+    "create_deployment_publications_table": {
+        "names": [
+            "2026_06_07_090000_02_create_deployment_publications_table"
+        ],
+        "sha256": [
+            "5d0883f5cfe49fbd9c48e375d26b579b8bec51240977c4fa1d8207819245cc1f",
+            "b855923cd046a0cd557cbc00025087aa7c0b9f2267ba1261a0c74b357e250dce",
+            "ba2f9d96b2983f62066092704a6189bcb56a09e1d33be8c3586a9f90a986a8b5"
+        ]
+    }
+}

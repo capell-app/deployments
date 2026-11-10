@@ -10,7 +10,7 @@ return [
         'connect_bitbucket' => 'Connect Bitbucket Repository',
         'connect_github' => 'Connect GitHub Repository',
         'connect_gitlab' => 'Connect GitLab Repository',
-        'connected_to' => 'Connected to :provider — :repo',
+        'connected_to' => 'Connected to :provider: :repo',
         'disconnect' => 'Disconnect',
         'disconnect_confirm' => 'Are you sure you want to disconnect this deployment repository?',
         'disconnected' => 'Deployment repository disconnected.',

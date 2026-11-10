@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -10,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('deployment_publication_authorizations', function (Blueprint $table): void {
+        Schema::create(TableName::resolve('deployment_publication_authorizations'), function (Blueprint $table): void {
             $table->id();
             $table->string('operation_id')->unique();
             $table->string('actor_id')->index();
@@ -27,6 +28,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('deployment_publication_authorizations');
+        Schema::dropIfExists(TableName::resolve('deployment_publication_authorizations'));
     }
 };

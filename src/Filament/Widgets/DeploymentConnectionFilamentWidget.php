@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Deployments\Filament\Widgets;
 
+use Capell\Core\Support\TableName;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Models\DeploymentConnection;
 use Filament\Widgets\Widget;
@@ -27,7 +28,7 @@ final class DeploymentConnectionFilamentWidget extends Widget
 
     public function getConnection(): ?DeploymentConnection
     {
-        if (! self::canView() || ! Schema::hasTable('deployment_connections')) {
+        if (! self::canView() || ! Schema::hasTable(TableName::resolve('deployment_connections'))) {
             return null;
         }
 

@@ -2,140 +2,49 @@
 
 <!-- prettier-ignore-start -->
 
-## What This Plugin Adds
+## What It Does
 
-Deployments is an **Available**, **Schema-owning** Capell package in the **Capell Operations** product group. It ships as `capell-app/deployments` and extends these surfaces: admin.
+Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes authorised Composer requirement changes through the selected repository policy.
 
-Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes authorized Composer requirement changes through the selected repository policy.
+- **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/extensions/deployments).
+- **Licence:** Check the licence terms on the [Capell Marketplace listing](https://capell.app/extensions/deployments).
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.66`, `capell-app/core ^1.0.75`, `capell-app/marketplace ^1.0`, `laravel/framework ^12.61.1|^13.12.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
+- **Install:** `composer require capell-app/deployments`.
 
 Operators connect and verify the repository, review publication history, and see connection health from the admin page and system health widget.
 
-Status details:
+## Who It Is For
 
-- Status: Available
-- Tier: premium
-- Bundle: operations
-- Composer package: `capell-app/deployments`
-- Namespace: `Capell\Deployments`
-- Theme key: not applicable
-
-## Why It Matters
-
-**For developers:** Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behavior behind a common contract.
+**For developers:** Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behaviour behind a common contract.
 
 **For teams:** Extension changes can follow a reviewed pull request, merge, or direct commit policy without requiring an operator to use the server shell.
 
-## Screens And Workflow
+## Quick Start
 
-Screenshot contract: `docs/screenshots.json`.
+1. Install the package: `composer require capell-app/deployments`.
+2. Open the package admin surface at `/admin/deployments/deployment-connection` and confirm Deployments is available.
+
+## Configure
+
+- **Configuration files:** `config/capell-deployments.php`.
+
+## Limits And Pitfalls
+
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.66`, `capell-app/core ^1.0.75`, `capell-app/marketplace ^1.0`.
+- Run migrations before opening package resources or public routes.
+- Review middleware, throttling, signatures, and public-output safety in `routes/oauth.php` before exposing routes.
+
+## Screens And Workflow
 
 ![Deployment connection page with a connected repository and recent publications](docs/screenshots/deployment-connection-page.png)
 
 ![Deployment connection page with a repository connected](docs/screenshots/deployment-connected-repository.png)
 
-- Deployment connection page with a connected repository and recent publications (admin, required evidence).
-- Deployment connection page with a repository connected (admin, supplementary evidence).
-- Deployment publication history (admin, supplementary evidence).
-- Deployment connection dashboard widget (admin, supplementary evidence).
-- Deployment connection page with a connected repository, recent publications, and admin sidebar menu open (admin, supplementary evidence).
-
-## Technical Shape
-
-### Service providers
-
-- `Capell\Deployments\Providers\DeploymentsServiceProvider`
-
-### Config files
-
-- `packages/deployments/config/capell-deployments.php`
-
-### Migrations
-
-- `packages/deployments/database/migrations/2026_05_10_190845_01_create_deployment_connections_table.php`
-- `packages/deployments/database/migrations/2026_06_07_090000_02_create_deployment_publications_table.php`
-- `packages/deployments/database/migrations/2026_07_12_000001_create_deployment_publication_authorizations_table.php`
-- `packages/deployments/database/migrations/2026_10_22_000001_add_check_evidence_version_to_deployment_publications.php`
-
-### Models
-
-- `DeploymentConnection`
-- `DeploymentPublication`
-- `DeploymentPublicationAuthorization`
-
-### Filament classes
-
-- `DeploymentConnectionPage`
-- `DeploymentConnectionFilamentWidget`
-
-### Route files
-
-- `packages/deployments/routes/oauth.php`
-
-### Extension contracts
-
-- `GitProviderContract`
-- `PublishesComposerChanges`
-
-### Events
-
-- `DeploymentPublishFailed`
-- `DeploymentPublishSucceeded`
-
-### Actions
-
-- `AuthorizeComposerPublicationAction`
-- `CancelDeploymentPublicationAction`
-- `ConnectDeploymentAction`
-- `ConsumeOAuthStateAction`
-- `CreateOAuthStateAction`
-- `ValidateOAuthStateAction`
-- `PrepareComposerRequirementCommitAction`
-- `PublishComposerRequirementAction`
-- `RecordDeploymentPublicationAction`
-- `RefreshDeploymentPublicationStatusAction`
-- `RefreshProviderTokenAction`
-- `SeedDeploymentsScreenshotFixtureAction`
-
-### Data objects
-
-- `ComposerPublicationOperationData`
-- `ComposerRequirementData`
-- `OAuthConnectionData`
-- `PublishComposerChangeResultData`
-- `PullRequestData`
-- `RepoFile`
-
-### Jobs
-
-- `RefreshDeploymentPublicationStatusJob`
-
-### Console command classes
-
-- `SeedDeploymentsScreenshotFixtureCommand`
-
-### Manifest contributions
-
-- `admin-page: Capell\Deployments\Manifest\DeploymentsAdminPageContribution`
-- `dashboard-widget: Capell\Deployments\Manifest\DeploymentsDashboardFilamentWidgetContribution`
-- `route: Capell\Deployments\Manifest\DeploymentsRoutesContribution`
-
-### Health checks
-
-- `Capell\Deployments\Health\DeploymentsHealthCheck`
-
-### Blade views
-
-- `packages/deployments/resources/views/filament/pages/deployment-connection.blade.php`
-- `packages/deployments/resources/views/filament/widgets/deployment-connection.blade.php`
-
-
-## Data Model
-
-- Required tables: `deployment_connections`, `deployment_publications`, `deployment_publication_authorizations`.
-- Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
-- Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`, `2026_10_22_000001_add_check_evidence_version_to_deployment_publications.php`.
-- Migration impact: run host migrations through the package install flow before opening package surfaces.
-- Deletion/retention behaviour: migrations declare cascade-on-delete relationships; no timed pruning or retention schedule is declared in `capell.json`.
+- Deployment connection page with a connected repository and recent publications (admin).
+- Deployment connection page with a repository connected (admin).
+- Deployment publication history (admin).
+- Deployment connection dashboard widget (admin).
+- Deployment connection page with a connected repository, recent publications, and admin sidebar menu open (admin).
 
 ## Install Impact
 
@@ -151,13 +60,6 @@ Screenshot contract: `docs/screenshots.json`.
 - Cache tags: none declared.
 - Commands: console command classes detected: `SeedDeploymentsScreenshotFixtureCommand`.
 
-## Common Pitfalls
-
-- Keep required Capell packages on compatible v4 releases: `capell-app/admin`, `capell-app/core`, `capell-app/marketplace`.
-- Run migrations before opening package resources or public routes.
-- Review package configuration before production-like verification: `config/capell-deployments.php`.
-- Review middleware, throttling, signatures, and public-output safety in `routes/oauth.php` before exposing routes.
-
 ## Troubleshooting
 
 | Symptom | Likely cause | Check | Fix |
@@ -166,11 +68,6 @@ Screenshot contract: `docs/screenshots.json`.
 | Admin screen or command fails on missing table | Package migrations have not run | Check the tables listed in `Data Model` | Run host migrations and rerun the focused package test |
 | Route returns unexpected output | Route cache, middleware, or signed URL setup does not match the package route file | Check the route files listed in `Technical Shape` | Clear route cache and verify middleware before exposing public routes |
 | Background work does not run | Queue worker or declared schedule is not active | Check the jobs and scheduled commands listed in `Technical Shape` | Start the queue worker or host scheduler, then run the focused command or package test |
-
-## Quick Start
-
-1. Install the package: `composer require capell-app/deployments`.
-2. Open the package admin surface at `/admin/deployments/deployment-connection` and confirm Deployments is available.
 
 ## Upgrading
 
@@ -186,7 +83,7 @@ Read [CHANGELOG.md](CHANGELOG.md) before upgrading.
 - [Admin guide](docs/admin-guide.md)
 - Configuration files: [`config/capell-deployments.php`](config/capell-deployments.php).
 - [Troubleshooting](#troubleshooting)
-- [Screenshot contract](docs/screenshots.json)
+- [Developer reference](docs/reference.md)
 - [Marketplace assets](docs/assets/marketplace/)
 - [Capell content language plan](../../docs/CONTENT_LANGUAGE_PLAN.md)
 - [Capell documentation design system](../../docs/DESIGN_SYSTEM.md)

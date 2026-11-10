@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Deployments\Models;
 
+use Capell\Core\Concerns\HasCapellTable;
 use Capell\Deployments\Casts\EncryptedString;
 use Capell\Deployments\Database\Factories\DeploymentConnectionFactory;
 use Capell\Deployments\Enums\GitProviderType;
@@ -30,6 +31,8 @@ use Override;
  */
 final class DeploymentConnection extends Model
 {
+    use HasCapellTable;
+
     /** @use HasFactory<DeploymentConnectionFactory> */
     use HasFactory;
 

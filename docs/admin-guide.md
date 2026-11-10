@@ -18,7 +18,7 @@ This guide is for the people who keep your site's add-on packages up to date: op
 ### How to see whether a repository is connected
 
 1. Go to **System > Deployment Repository**.
-2. If a repository is connected, the page shows **Connected to {provider} &mdash; {repo}** near the top, along with a **Disconnect** button.
+2. If a repository is connected, the page shows **Connected to {provider}: {repo}** near the top, along with a **Disconnect** button.
 3. If nothing is connected, you instead see the message "No deployment repository is connected. Choose a Git provider above to connect the repository used for plugin deployments." and the three provider buttons.
 
 ### How to review recent publishes and read their statuses
@@ -51,7 +51,7 @@ This guide is for the people who keep your site's add-on packages up to date: op
 ### How to disconnect the repository
 
 1. Go to **System > Deployment Repository**.
-2. Click **Disconnect** next to **Connected to {provider} &mdash; {repo}**.
+2. Click **Disconnect** next to **Connected to {provider}: {repo}**.
 3. Confirm when asked "Are you sure you want to disconnect this deployment repository?"
 4. The repository is disconnected. To start again, connect a provider as above.
 
@@ -82,6 +82,6 @@ This guide is for the people who keep your site's add-on packages up to date: op
 | A publish stays on **Pending**                                                                                              | Checks are pending or evidence is incomplete   | Inspect the provider reference before progressing; cancel it only when its eligible pull-request row shows **Cancel**                                                                                  |
 | "No Composer requirement publishes have been recorded for this repository yet."                                             | Nothing has been published for this repository | This is normal for a new connection; it fills in once changes are published                                                                                                                            |
 | You expected a change but see a **Requirement-change preview**                                                              | Only a requirement-change preview was prepared | Ask your developer to run Composer resolution, review the lockfile and complete host lifecycle, test and deployment checks                                                                             |
-| The **Disconnect** button is missing                                                                                        | No repository is connected                     | Connect a provider first; **Disconnect** only appears once **Connected to {provider} &mdash; {repo}** is shown                                                                                         |
+| The **Disconnect** button is missing                                                                                        | No repository is connected                     | Connect a provider first; **Disconnect** only appears once **Connected to {provider}: {repo}** is shown                                                                                                |
 
 Previously stored Passed results remain Pending until their evidence is revalidated. Missing totals, malformed responses, incomplete pagination or unavailable provider evidence cannot establish Passed. Checks from GitHub include both check runs and commit-status contexts. Evidence collection reads up to 20 pages per list; larger responses stay Pending rather than claiming a complete check.
