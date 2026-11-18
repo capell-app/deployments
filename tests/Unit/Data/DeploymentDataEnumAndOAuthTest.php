@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Capell\Deployments\Actions\OAuth\ConsumeOAuthStateAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
-use Capell\Deployments\Actions\OAuth\ValidateOAuthStateAction;
 use Capell\Deployments\Data\ComposerRequirementData;
 use Capell\Deployments\Data\PublishComposerChangeResultData;
 use Capell\Deployments\Data\PullRequestData;
@@ -48,6 +47,7 @@ it('maps deployment data objects', function (): void {
             'path' => 'composer.json',
             'content' => '{"require":{}}',
             'sha' => 'abc123',
+            'lastCommitId' => null,
         ])
         ->and($pullRequest->headBranch)->toBe('capell-deployments/add-example')
         ->and($pullRequest->baseBranch)->toBe('main')
@@ -56,12 +56,13 @@ it('maps deployment data objects', function (): void {
 });
 
 it('creates one-time OAuth states per provider', function (): void {
-    $state = CreateOAuthStateAction::run(GitProviderType::GitHub);
+    $state = CreateOAuthStateAction::run(GitProviderType::GitHub, 'capell', 'app');
 
     expect($state)->toBeString()
         ->and(strlen((string) $state))->toBe(40)
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeTrue()
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeFalse();
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitLab, $state))->toBeNull()
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitHub, $state))->not->toBeNull()
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeNull();
 });
 
 it('consumes OAuth states with repository coordinates', function (): void {
@@ -85,10 +86,30 @@ it('rejects OAuth states without repository coordinates when consumed for a conn
 it('rejects missing mismatched or wrong-provider OAuth states', function (): void {
     $state = CreateOAuthStateAction::run(GitProviderType::GitLab);
 
-    expect(ValidateOAuthStateAction::run(GitProviderType::GitLab, null))->toBeFalse()
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitLab, ''))->toBeFalse()
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeFalse()
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitLab, 'wrong-state'))->toBeFalse();
+    expect(ConsumeOAuthStateAction::run(GitProviderType::GitLab, null))->toBeNull()
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitLab, ''))->toBeNull()
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeNull()
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitLab, 'wrong-state'))->toBeNull();
+});
+
+it('rejects OAuth states that outlived their time limit or carry no expiry', function (): void {
+    $state = CreateOAuthStateAction::run(GitProviderType::GitHub, 'capell', 'app');
+
+    $this->travel(CreateOAuthStateAction::TTL_SECONDS + 1)->seconds();
+
+    expect(ConsumeOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeNull();
+
+    session()->put('capell-deployments.oauth_state.github', [
+        'state' => 'legacy-state-without-expiry',
+        'repo_owner' => 'capell',
+        'repo_name' => 'app',
+    ]);
+
+    expect(ConsumeOAuthStateAction::run(GitProviderType::GitHub, 'legacy-state-without-expiry'))->toBeNull();
+
+    session()->put('capell-deployments.oauth_state.github', 'bare-legacy-state');
+
+    expect(ConsumeOAuthStateAction::run(GitProviderType::GitHub, 'bare-legacy-state'))->toBeNull();
 });
 
 it('defines deployment enum labels and health metadata', function (): void {

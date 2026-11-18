@@ -4,6 +4,23 @@ All notable changes to `capell-app/deployments` will be documented in this file.
 
 ## Unreleased
 
+### Upgrade note: `GitProviderContract` changed
+
+Custom Git providers must be updated before upgrading, because PHP refuses to load an implementation whose signatures no longer match:
+
+- `getFile()` takes an optional `?string $ref = null` (a branch name or commit SHA; the default branch when null).
+- `commitFiles()` takes an optional `?string $expectedHeadSha = null`. When given, the provider must refuse the commit with `DeploymentBranchMovedException` if the branch has moved past that SHA.
+- `findOpenPullRequestForBranch()` must return an open pull request from the head branch whatever its base branch.
+- `RepoFile` has an optional `lastCommitId`, which GitLab uses to refuse a stale update.
+
+### Publishing
+
+- Publishes to one repository run one at a time under a cache lock (`publish_lock_store`, `publish_lock_wait_seconds`), and every commit is made against the head it was read at, so concurrent installs never overwrite each other's requirement.
+- Pull request branches are named from the full Composer name plus a short hash. An open pull request into the default branch for the package receives the exact requested constraint, including one opened under the old `capell/add-extension-<name>` branch before this release. Branches are never reset or deleted: a branch with no open pull request into the default branch is left alone and the next free name (`-2` to `-10`) is used. A requirement already on the default branch is recorded without a pull request.
+- A branch protection refusal is reported with what to allow on the repository.
+- A publish that fails after creating its branch leaves that branch in the repository; its retry uses the next free name. Delete left-over `capell/add-extension-*` branches that have no open pull request.
+- An after-publish hook or listener failure no longer lets the same operation publish twice.
+
 - Added `DeploymentPublishHookRegistry` before/after/failure hooks for deployment maintenance coordination around Composer requirement publishes.
 - Emits `DeploymentPublishSucceeded` and `DeploymentPublishFailed` around Composer requirement publishes so install workflows, Diagnostics, and other Operations packages can react to deployment lifecycle outcomes.
 

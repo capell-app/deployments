@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Capell\Deployments\Filament\Pages;
 
 use BackedEnum;
+use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Core\Support\TableName;
 use Capell\Deployments\Actions\CancelDeploymentPublicationAction;
+use Capell\Deployments\Actions\DisconnectDeploymentConnectionAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
+use Capell\Deployments\Actions\UpdateDeploymentConnectionSettingsAction;
+use Capell\Deployments\Data\DeploymentConnectionSettingsData;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Jobs\RefreshDeploymentPublicationStatusJob;
@@ -17,9 +21,13 @@ use Closure;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Override;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -30,7 +38,12 @@ final class DeploymentConnectionPage extends Page
 
     public string $repoName = '';
 
+    public string $defaultBranch = 'main';
+
     public string $installPolicy = 'pr_auto_merge';
+
+    /** @var array<int, array{default_branch: string, install_policy: string}> */
+    public array $connectionSettings = [];
 
     protected string $view = 'capell-deployments::filament.pages.deployment-connection';
 
@@ -46,9 +59,9 @@ final class DeploymentConnectionPage extends Page
     }
 
     #[Override]
-    public static function getNavigationGroup(): string
+    public static function getNavigationGroup(): NavigationGroupEnum
     {
-        return (string) __('capell-deployments::navigation.system');
+        return NavigationGroupEnum::Developer;
     }
 
     #[Override]
@@ -85,6 +98,40 @@ final class DeploymentConnectionPage extends Page
         }
 
         return auth()->user()?->can(self::managePermission()) === true;
+    }
+
+    public function mount(): void
+    {
+        foreach ($this->getConnections() as $connection) {
+            $this->connectionSettings[$connection->id] = [
+                'default_branch' => $connection->default_branch,
+                'install_policy' => $connection->install_policy->value,
+            ];
+        }
+    }
+
+    public function saveConnectionSettings(int $connectionId): void
+    {
+        $this->authorizeManageConnections();
+        $connection = DeploymentConnection::query()->whereKey($connectionId)->where('is_active', true)->firstOrFail();
+        $state = $this->connectionSettings[$connectionId] ?? [];
+        throw_unless(is_array($state), HttpException::class, 422);
+        $branch = $state['default_branch'] ?? '';
+        throw_unless(is_string($branch), HttpException::class, 422);
+        $value = $state['install_policy'] ?? null;
+        $policy = is_string($value) ? InstallPolicy::tryFrom($value) : null;
+        throw_unless($policy instanceof InstallPolicy, HttpException::class, 422);
+        try {
+            UpdateDeploymentConnectionSettingsAction::run($connection, new DeploymentConnectionSettingsData($branch, $policy));
+        } catch (ValidationException $exception) {
+            $errors = [];
+            foreach ($exception->errors() as $field => $messages) {
+                $errors["connectionSettings.{$connectionId}.{$field}"] = $messages;
+            }
+            throw ValidationException::withMessages($errors);
+        }
+        $this->connections = null;
+        Notification::make()->title(__('capell-deployments::plugins.deployment_connection.settings_saved'))->success()->send();
     }
 
     #[Override]
@@ -177,6 +224,7 @@ final class DeploymentConnectionPage extends Page
                 $this->normalizedRepoOwner(),
                 $this->normalizedRepoName(),
                 $this->selectedInstallPolicy(),
+                $this->normalizedDefaultBranch(),
             ),
         ]);
     }
@@ -199,6 +247,7 @@ final class DeploymentConnectionPage extends Page
                 $this->normalizedRepoOwner(),
                 $this->normalizedRepoName(),
                 $this->selectedInstallPolicy(),
+                $this->normalizedDefaultBranch(),
             ),
         ]);
     }
@@ -220,6 +269,7 @@ final class DeploymentConnectionPage extends Page
                 $this->normalizedRepoOwner(),
                 $this->normalizedRepoName(),
                 $this->selectedInstallPolicy(),
+                $this->normalizedDefaultBranch(),
             ),
         ]);
     }
@@ -244,15 +294,29 @@ final class DeploymentConnectionPage extends Page
             return;
         }
 
-        DeploymentConnection::query()
+        $connection = DeploymentConnection::query()
             ->whereKey($connectionId)
             ->where('is_active', true)
-            ->delete();
+            ->first();
 
-        Notification::make()
-            ->title(__('capell-deployments::plugins.deployment_connection.disconnected'))
-            ->success()
-            ->send();
+        if (! $connection instanceof DeploymentConnection) {
+            return;
+        }
+        try {
+            $result = DisconnectDeploymentConnectionAction::run($connection);
+        } catch (ConnectionException|RequestException|LockTimeoutException) {
+            Notification::make()->title(__('capell-deployments::plugins.deployment_connection.disconnect_failed'))->danger()->send();
+
+            return;
+        }
+        $this->connections = null;
+        $notification = Notification::make()->title(__('capell-deployments::plugins.deployment_connection.disconnected'));
+        if ($result->providerRevoked) {
+            $notification->success();
+        } else {
+            $notification->warning()->body(__('capell-deployments::plugins.deployment_connection.revoke_manually'));
+        }
+        $notification->send();
     }
 
     public function cancelPublication(int $connectionId, int $publicationId): void
@@ -290,6 +354,11 @@ final class DeploymentConnectionPage extends Page
             && ($publication->status !== 'success' || $publication->hasUnverifiedSuccess());
     }
 
+    public function hasMultipleConnections(): bool
+    {
+        return count($this->getConnections()) > 1;
+    }
+
     private static function viewPermission(): string
     {
         return 'View:' . class_basename(self::class);
@@ -316,6 +385,14 @@ final class DeploymentConnectionPage extends Page
                 'label' => $label,
                 'url' => null,
                 'disabledReason' => (string) __('capell-deployments::plugins.deployment_connection.repository_required'),
+            ];
+        }
+
+        if ($this->normalizedDefaultBranch() === null) {
+            return [
+                'label' => $label,
+                'url' => null,
+                'disabledReason' => (string) __('capell-deployments::plugins.deployment_connection.branch_invalid'),
             ];
         }
 
@@ -350,7 +427,7 @@ final class DeploymentConnectionPage extends Page
 
     private function authorizeRepositorySelection(): void
     {
-        throw_unless($this->hasRepositorySelection(), HttpException::class, 422);
+        throw_unless($this->hasRepositorySelection() && $this->normalizedDefaultBranch() !== null, HttpException::class, 422);
     }
 
     private function normalizedRepoOwner(): string
@@ -361,6 +438,14 @@ final class DeploymentConnectionPage extends Page
     private function normalizedRepoName(): string
     {
         return trim($this->repoName, " \t\n\r\0\x0B/");
+    }
+
+    /**
+     * The branch publishes are based on and merged into; null when the text is not a safe Git branch name.
+     */
+    private function normalizedDefaultBranch(): ?string
+    {
+        return DeploymentConnectionSettingsData::normaliseBranch($this->defaultBranch === '' ? 'main' : $this->defaultBranch);
     }
 
     private function selectedInstallPolicy(): InstallPolicy

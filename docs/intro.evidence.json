@@ -1,0 +1,102 @@
+[
+    {
+        "claim": "A Marketplace install turns up as a change in the connected GitHub, GitLab or Bitbucket repository.",
+        "evidence": [
+            "src/Support/DeploymentsMarketplaceComposerChangePublisher.php",
+            "src/Actions/PublishMarketplaceComposerRequirementAction.php",
+            "src/Actions/PublishComposerRequirementAction.php",
+            "config/capell-deployments.php"
+        ]
+    },
+    {
+        "claim": "Your developer first registers an OAuth app with your Git host (client ID and secret in config), and an admin then connects, giving Capell write access to the repository.",
+        "evidence": [
+            "config/capell-deployments.php",
+            "src/Filament/Pages/DeploymentConnectionPage.php",
+            "src/Http/Controllers/OAuth/GitHubCallbackController.php",
+            "src/Http/Controllers/OAuth/GitLabCallbackController.php",
+            "src/Http/Controllers/OAuth/BitbucketCallbackController.php",
+            "src/Actions/ConnectDeploymentAction.php",
+            "resources/lang/en/plugins.php"
+        ]
+    },
+    {
+        "claim": "Your own build still installs packages and updates the live site, which Deployments does not do: it changes only composer.json, leaving dependency resolution, lockfile, install, tests and deployment to the host workflow.",
+        "evidence": [
+            "src/Actions/PublishComposerRequirementAction.php",
+            "src/Actions/PrepareComposerRequirementCommitAction.php",
+            "resources/lang/en/plugins.php"
+        ]
+    },
+    {
+        "claim": "The installing admin needs access to every site (a global user) and the Deployment Repository permission (Manage:DeploymentConnectionPage).",
+        "evidence": ["src/Actions/AuthorizeComposerPublicationAction.php"]
+    },
+    {
+        "claim": "Only the Marketplace install and update screens start a change: no other caller of the publishing contract exists (the screens are Core's QueueMarketplaceInstallAttemptAction and QueueMarketplaceUpdateAttemptAction).",
+        "evidence": [
+            "src/Actions/ResolveMarketplacePublisherAction.php",
+            "src/Support/DeploymentsMarketplaceComposerChangePublisher.php",
+            "src/Providers/DeploymentsServiceProvider.php"
+        ]
+    },
+    {
+        "claim": "It writes the package and its version constraint into the repository's package list (composer.json).",
+        "evidence": [
+            "src/Actions/PrepareComposerRequirementCommitAction.php",
+            "src/Actions/PublishComposerRequirementAction.php",
+            "src/Data/ComposerRequirementData.php"
+        ]
+    },
+    {
+        "claim": "You pick a direct commit or a pull request when you connect; the policy travels in the OAuth state and is stored on the connection.",
+        "evidence": [
+            "src/Enums/InstallPolicy.php",
+            "src/Filament/Pages/DeploymentConnectionPage.php",
+            "src/Actions/OAuth/CreateOAuthStateAction.php",
+            "src/Actions/ConnectDeploymentAction.php"
+        ]
+    },
+    {
+        "claim": "GitHub and GitLab auto-merge is requested after successful checks, including later checks polled when the Deployment Repository page queues a refresh. Bitbucket requires manual merging.",
+        "evidence": [
+            "src/Actions/PublishComposerRequirementAction.php",
+            "src/Services/GitProvider/GitHubProvider.php",
+            "src/Services/GitProvider/GitLabProvider.php",
+            "src/Services/GitProvider/BitbucketProvider.php",
+            "src/Actions/RefreshDeploymentPublicationStatusAction.php",
+            "src/Jobs/RefreshDeploymentPublicationStatusJob.php",
+            "tests/Feature/GitOps/RefreshPublicationAutoMergeTest.php"
+        ]
+    },
+    {
+        "claim": "Every new install is written, while an update is written only when the package comes with a repository address (decided in Core: QueueMarketplaceInstallAttemptAction publishes when the package is not already present, and CreateExtensionUpdateAcquisitionAction sets requiresDeployment only when the authorisation carries a repository URL).",
+        "evidence": [
+            "src/Support/DeploymentsMarketplaceComposerChangePublisher.php",
+            "src/Data/ComposerRequirementData.php"
+        ]
+    },
+    {
+        "claim": "With several active repositories the default Marketplace publisher refuses to choose one; the Deployment Repository page shows a warning until only one remains.",
+        "evidence": [
+            "src/Actions/ResolveMarketplacePublisherAction.php",
+            "src/Actions/ConnectDeploymentAction.php",
+            "resources/views/filament/pages/deployment-connection.blade.php"
+        ]
+    },
+    {
+        "claim": "GitHub is asked for its broad repo permission, and self-hosted Git is not supported (fixed github.com, gitlab.com and bitbucket.org hosts).",
+        "evidence": [
+            "src/Filament/Pages/DeploymentConnectionPage.php",
+            "config/capell-deployments.php"
+        ]
+    },
+    {
+        "claim": "The Deployment Repository page lists the last five publishes, each with its package, check status and either the commit's short code or a link to its pull request.",
+        "evidence": [
+            "src/Filament/Pages/DeploymentConnectionPage.php",
+            "resources/views/filament/pages/deployment-connection.blade.php",
+            "resources/lang/en/plugins.php"
+        ]
+    }
+]

@@ -4,10 +4,10 @@
     "scenarios": {
         "default": {
             "source": {
-                "ref": "c92ce184be4d91c372f35ca125ea25f6c1308599",
-                "commit": "c92ce184be4d91c372f35ca125ea25f6c1308599",
+                "ref": "HEAD",
+                "commit": "f901bd875b429a5e5f34871b9026aa398ed9c0ee",
                 "providers": {
-                    "Providers/DeploymentsServiceProvider.php": "680047811437f7a8f990b36f0ef2b365914cb2289622bb641ebb70b618bd2715",
+                    "Providers/DeploymentsServiceProvider.php": "fe1809250aca477595e2c711a71025196384f7abf54748bc8af60330baab252a",
                     "Providers/MigrationMetadataServiceProvider.php": "31279c9b21d546f8a1f6bf52748dcda030b5e4ad3e397a7f1445a26fc18f17f1"
                 },
                 "configure": null
@@ -31,9 +31,12 @@
                 "bindings": {
                     "Capell\\Deployments\\Contracts\\PublishesComposerChanges": {
                         "concrete": [
-                            "<package>/src/Providers/DeploymentsServiceProvider.php",
-                            "Capell\\Deployments\\Providers\\DeploymentsServiceProvider():object bound=Capell\\Deployments\\Providers\\DeploymentsServiceProvider source=66e196ed8c3fdf110a40efbc4db38f89",
-                            []
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\Deployments\\Contracts\\PublishesComposerChanges",
+                                "concrete": "Capell\\Deployments\\Support\\DeploymentsComposerChangePublisher"
+                            }
                         ],
                         "shared": false
                     },
@@ -47,6 +50,14 @@
                             }
                         ],
                         "shared": true
+                    },
+                    "capell-deployments.marketplace-composer-change-publisher": {
+                        "concrete": [
+                            "<package>/src/Providers/DeploymentsServiceProvider.php",
+                            "static Capell\\Deployments\\Providers\\DeploymentsServiceProvider():?Capell\\Deployments\\Support\\DeploymentsMarketplaceComposerChangePublisher source=c635f32545421b42092e871e201108d6",
+                            []
+                        ],
+                        "shared": false
                     }
                 },
                 "commands": {
@@ -66,7 +77,10 @@
                         "oauth.github.client_id": null,
                         "oauth.github.client_secret": "<secret>",
                         "oauth.gitlab.client_id": null,
-                        "oauth.gitlab.client_secret": "<secret>"
+                        "oauth.gitlab.client_secret": "<secret>",
+                        "pending_timeout_hours": 24,
+                        "publish_lock_store": null,
+                        "publish_lock_wait_seconds": 15
                     }
                 },
                 "config-keys": [
@@ -86,7 +100,10 @@
                     "capell-deployments.oauth.github.client_secret",
                     "capell-deployments.oauth.gitlab",
                     "capell-deployments.oauth.gitlab.client_id",
-                    "capell-deployments.oauth.gitlab.client_secret"
+                    "capell-deployments.oauth.gitlab.client_secret",
+                    "capell-deployments.pending_timeout_hours",
+                    "capell-deployments.publish_lock_store",
+                    "capell-deployments.publish_lock_wait_seconds"
                 ],
                 "config-values": {
                     "app.providers": [
@@ -171,7 +188,7 @@
                         "capell-deployments.oauth.github",
                         "capell/oauth/github/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth"],
+                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitHubCallbackController",
                         {
                             "as": "capell-deployments.oauth.github",
@@ -184,7 +201,7 @@
                         "capell-deployments.oauth.gitlab",
                         "capell/oauth/gitlab/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth"],
+                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitLabCallbackController",
                         {
                             "as": "capell-deployments.oauth.gitlab",
@@ -197,7 +214,7 @@
                         "capell-deployments.oauth.bitbucket",
                         "capell/oauth/bitbucket/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth"],
+                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\BitbucketCallbackController",
                         {
                             "as": "capell-deployments.oauth.bitbucket",
@@ -207,6 +224,11 @@
                         }
                     ]
                 ],
+                "tags": {
+                    "capell.marketplace.composer-change-publisher": [
+                        "capell-deployments.marketplace-composer-change-publisher"
+                    ]
+                },
                 "views": {
                     "capell-deployments": ["<package>/resources/views"]
                 }
@@ -229,9 +251,12 @@
                 "bindings": {
                     "Capell\\Deployments\\Contracts\\PublishesComposerChanges": {
                         "concrete": [
-                            "<package>/src/Providers/DeploymentsServiceProvider.php",
-                            "Capell\\Deployments\\Providers\\DeploymentsServiceProvider():object bound=Capell\\Deployments\\Providers\\DeploymentsServiceProvider source=66e196ed8c3fdf110a40efbc4db38f89",
-                            []
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\Deployments\\Contracts\\PublishesComposerChanges",
+                                "concrete": "Capell\\Deployments\\Support\\DeploymentsComposerChangePublisher"
+                            }
                         ],
                         "shared": false
                     },
@@ -245,6 +270,14 @@
                             }
                         ],
                         "shared": true
+                    },
+                    "capell-deployments.marketplace-composer-change-publisher": {
+                        "concrete": [
+                            "<package>/src/Providers/DeploymentsServiceProvider.php",
+                            "static Capell\\Deployments\\Providers\\DeploymentsServiceProvider():?Capell\\Deployments\\Support\\DeploymentsMarketplaceComposerChangePublisher source=c635f32545421b42092e871e201108d6",
+                            []
+                        ],
+                        "shared": false
                     }
                 },
                 "commands": {
@@ -264,7 +297,10 @@
                         "oauth.github.client_id": null,
                         "oauth.github.client_secret": "<secret>",
                         "oauth.gitlab.client_id": null,
-                        "oauth.gitlab.client_secret": "<secret>"
+                        "oauth.gitlab.client_secret": "<secret>",
+                        "pending_timeout_hours": 24,
+                        "publish_lock_store": null,
+                        "publish_lock_wait_seconds": 15
                     }
                 },
                 "config-keys": [
@@ -284,7 +320,10 @@
                     "capell-deployments.oauth.github.client_secret",
                     "capell-deployments.oauth.gitlab",
                     "capell-deployments.oauth.gitlab.client_id",
-                    "capell-deployments.oauth.gitlab.client_secret"
+                    "capell-deployments.oauth.gitlab.client_secret",
+                    "capell-deployments.pending_timeout_hours",
+                    "capell-deployments.publish_lock_store",
+                    "capell-deployments.publish_lock_wait_seconds"
                 ],
                 "config-values": {
                     "app.providers": [
@@ -363,7 +402,7 @@
                         "capell-deployments.oauth.github",
                         "capell/oauth/github/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth"],
+                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitHubCallbackController",
                         {
                             "as": "capell-deployments.oauth.github",
@@ -376,7 +415,7 @@
                         "capell-deployments.oauth.gitlab",
                         "capell/oauth/gitlab/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth"],
+                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitLabCallbackController",
                         {
                             "as": "capell-deployments.oauth.gitlab",
@@ -389,7 +428,7 @@
                         "capell-deployments.oauth.bitbucket",
                         "capell/oauth/bitbucket/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth"],
+                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\BitbucketCallbackController",
                         {
                             "as": "capell-deployments.oauth.bitbucket",
@@ -399,6 +438,11 @@
                         }
                     ]
                 ],
+                "tags": {
+                    "capell.marketplace.composer-change-publisher": [
+                        "capell-deployments.marketplace-composer-change-publisher"
+                    ]
+                },
                 "views": {
                     "capell-deployments": ["<package>/resources/views"]
                 }

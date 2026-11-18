@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <div class="space-y-6">
         @if ($this::canManageConnections())
-            <div class="grid gap-4 md:grid-cols-3">
+            <div class="grid gap-4 md:grid-cols-4">
                 <label
                     class="grid gap-2 text-sm font-medium text-gray-950 dark:text-white"
                 >
@@ -19,6 +19,16 @@
                     <input
                         type="text"
                         wire:model.live.debounce.300ms="repoName"
+                        class="fi-input focus:ring-primary-600 dark:focus:ring-primary-500 block w-full rounded-lg border-none bg-white px-3 py-2 text-base text-gray-950 shadow-sm ring-1 ring-gray-950/10 transition duration-75 outline-none placeholder:text-gray-400 focus:ring-2 sm:text-sm dark:bg-white/5 dark:text-white dark:ring-white/20"
+                    />
+                </label>
+                <label
+                    class="grid gap-2 text-sm font-medium text-gray-950 dark:text-white"
+                >
+                    {{ __('capell-deployments::plugins.deployment_connection.default_branch_label') }}
+                    <input
+                        type="text"
+                        wire:model.live.debounce.300ms="defaultBranch"
                         class="fi-input focus:ring-primary-600 dark:focus:ring-primary-500 block w-full rounded-lg border-none bg-white px-3 py-2 text-base text-gray-950 shadow-sm ring-1 ring-gray-950/10 transition duration-75 outline-none placeholder:text-gray-400 focus:ring-2 sm:text-sm dark:bg-white/5 dark:text-white dark:ring-white/20"
                     />
                 </label>
@@ -60,6 +70,15 @@
             </div>
         @endif
 
+        @if ($this->hasMultipleConnections())
+            <div
+                role="alert"
+                class="rounded-xl bg-warning-50 p-4 text-sm text-warning-700 ring-1 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400"
+            >
+                {{ __('capell-deployments::plugins.deployment_connection.multiple_connections_warning') }}
+            </div>
+        @endif
+
         {{-- Active connections --}}
         @foreach ($this->getConnections() as $connection)
             <div
@@ -73,6 +92,14 @@
                             {{ $connection->provider->getLabel() }}: {{ $connection->repoCoordinate() }}
                         </h3>
                         <p class="text-sm text-gray-500">{{ $connection->install_policy->getLabel() }}</p>
+                        @if ($connection->needsReconnect())
+                            <p
+                                class="mt-2 text-sm text-danger-600 dark:text-danger-400"
+                                role="status"
+                            >
+                                {{ __('capell-deployments::plugins.deployment_connection.needs_reconnect') }}
+                            </p>
+                        @endif
                     </div>
                     @if ($this::canManageConnections())
                         <button
@@ -84,6 +111,58 @@
                         </button>
                     @endif
                 </div>
+
+                @if ($this::canManageConnections())
+                    <form
+                        wire:submit="saveConnectionSettings({{ $connection->id }})"
+                        class="mt-4 flex flex-wrap items-end gap-4"
+                    >
+                        <label class="grid gap-2 text-sm">
+                            {{ __('capell-deployments::plugins.deployment_connection.default_branch_label') }}
+                            <input
+                                type="text"
+                                wire:model="connectionSettings.{{ $connection->id }}.default_branch"
+                                class="fi-input rounded-lg"
+                            />
+                            @error('connectionSettings.' . $connection->id . '.default_branch')
+                                <span
+                                    role="alert"
+                                    class="text-danger-600 dark:text-danger-400"
+                                    >{{ $message }}</span
+                                >
+                            @enderror
+                        </label>
+                        <label class="grid gap-2 text-sm">
+                            {{ __('capell-deployments::plugins.deployment_connection.install_policy_label') }}
+                            <select
+                                wire:model="connectionSettings.{{ $connection->id }}.install_policy"
+                                class="fi-select-input rounded-lg"
+                            >
+                                @foreach ($this->getInstallPolicyOptions() as $value => $label)
+                                    <option value="{{ $value }}">
+                                        {{ $label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('connectionSettings.' . $connection->id . '.install_policy')
+                                <span
+                                    role="alert"
+                                    class="text-danger-600 dark:text-danger-400"
+                                    >{{ $message }}</span
+                                >
+                            @enderror
+                        </label>
+                        <button
+                            type="submit"
+                            class="fi-btn fi-btn-size-sm fi-color-primary fi-btn-color-primary"
+                        >
+                            {{ __('capell-deployments::plugins.deployment_connection.save_settings') }}
+                        </button>
+                    </form>
+                    @if ($connection->provider === \Capell\Deployments\Enums\GitProviderType::Bitbucket)
+                        <p class="mt-2 text-sm text-warning-700">{{ __('capell-deployments::plugins.deployment_connection.bitbucket_manual_merge') }}</p>
+                    @endif
+                @endif
 
                 @php($recentPublications = $this->getRecentPublications($connection))
 

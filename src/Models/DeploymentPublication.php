@@ -71,7 +71,7 @@ final class DeploymentPublication extends Model
     public function needsEvidenceRefresh(): bool
     {
         return $this->commit_sha !== null && ! $this->dry_run
-            && ! in_array($this->status, ['failure', 'cancelled', 'dry_run'], true)
+            && ! in_array($this->status, ['failure', 'cancelled', 'dry_run', 'timed_out'], true)
             && ($this->hasUnverifiedSuccess() || ($this->status !== 'success'
                 && ($this->status_checked_at === null || ! $this->status_checked_at->isAfter(now()->subMinutes(5)))));
     }

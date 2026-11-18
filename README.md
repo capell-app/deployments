@@ -2,27 +2,27 @@
 
 <!-- prettier-ignore-start -->
 
-## What It Does
+Install a package from the Marketplace and the change turns up in your Git repository. That's the place on GitHub, GitLab or Bitbucket where your developer keeps the site's code.
 
-Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes authorised Composer requirement changes through the selected repository policy.
+Your developer first registers an OAuth app with your Git host, and an admin can then give Capell write access to the repository. The installing admin needs access to every site and the Deployment Repository permission. Your own build still installs packages and updates the live site, which Deployments does not do. Connect only one repository, because a second turns automatic publishing off and shows a warning. GitHub is asked for its broad repo permission, and self-hosted Git isn't supported.
+
+Only the Marketplace install and update screens start a change. It writes the package and its version into your repository's package list, the file naming what your site needs. Every new install is written. An update is written only when the package comes with a repository address. When you connect, you pick a direct commit or a pull request. For GitHub and GitLab, auto-merge asks to merge once checks pass. Bitbucket pull requests need manual merging.
+
+The Deployment Repository page lists your last five publishes. Each shows its package, its check status and either the commit's short code or a link to its pull request.
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/extensions/deployments).
 - **Licence:** Check the licence terms on the [Capell Marketplace listing](https://capell.app/extensions/deployments).
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.66`, `capell-app/core ^1.0.75`, `capell-app/marketplace ^1.0`, `laravel/framework ^12.61.1|^13.12.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.66`, `capell-app/core ^1.0.75`, `capell-app/marketplace ^1.0.10`, `laravel/framework ^12.61.1|^13.12.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
 - **Install:** `composer require capell-app/deployments`.
-
-Operators connect and verify the repository, review publication history, and see connection health from the admin page and system health widget.
-
-## Who It Is For
-
-**For developers:** Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behaviour behind a common contract.
-
-**For teams:** Extension changes can follow a reviewed pull request, merge, or direct commit policy without requiring an operator to use the server shell.
 
 ## Quick Start
 
 1. Install the package: `composer require capell-app/deployments`.
 2. Open the package admin surface at `/admin/deployments/deployment-connection` and confirm Deployments is available.
+
+## For Developers
+
+Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behaviour behind a common contract.
 
 ## Configure
 
@@ -30,7 +30,7 @@ Operators connect and verify the repository, review publication history, and see
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.66`, `capell-app/core ^1.0.75`, `capell-app/marketplace ^1.0`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.66`, `capell-app/core ^1.0.75`, `capell-app/marketplace ^1.0.10`.
 - Run migrations before opening package resources or public routes.
 - Review middleware, throttling, signatures, and public-output safety in `routes/oauth.php` before exposing routes.
 
@@ -71,9 +71,16 @@ Operators connect and verify the repository, review publication history, and see
 
 ## Upgrading
 
-No manual steps between minor versions.
-
 Read [CHANGELOG.md](CHANGELOG.md) before upgrading.
+
+### Unreleased: Upgrade note: `GitProviderContract` changed
+
+Custom Git providers must be updated before upgrading, because PHP refuses to load an implementation whose signatures no longer match:
+
+- `getFile()` takes an optional `?string $ref = null` (a branch name or commit SHA; the default branch when null).
+- `commitFiles()` takes an optional `?string $expectedHeadSha = null`. When given, the provider must refuse the commit with `DeploymentBranchMovedException` if the branch has moved past that SHA.
+- `findOpenPullRequestForBranch()` must return an open pull request from the head branch whatever its base branch.
+- `RepoFile` has an optional `lastCommitId`, which GitLab uses to refuse a stale update.
 
 ## Next Steps
 

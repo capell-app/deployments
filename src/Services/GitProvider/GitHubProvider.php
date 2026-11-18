@@ -7,6 +7,7 @@ namespace Capell\Deployments\Services\GitProvider;
 use Capell\Deployments\Contracts\GitProviderContract;
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchMovedException;
 use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\PendingRequest;
@@ -16,11 +17,11 @@ use RuntimeException;
 
 final class GitHubProvider extends AbstractGitProvider implements GitProviderContract
 {
-    public function getFile(DeploymentConnection $conn, string $path): RepoFile
+    public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile
     {
         $response = $this->client($conn)
             ->retry(2, 200, throw: false)
-            ->get(sprintf('/repos/%s/%s/contents/%s', $conn->repo_owner, $conn->repo_name, $path))
+            ->get(sprintf('/repos/%s/%s/contents/%s', $conn->repo_owner, $conn->repo_name, $path), $ref !== null ? ['ref' => $ref] : [])
             ->throw()
             ->json();
 
@@ -61,19 +62,35 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
         string $branch,
         string $commitMessage,
         array $files,
+        ?string $expectedHeadSha = null,
     ): string {
         $client = $this->client($conn);
         $owner = $conn->repo_owner;
         $repo = $conn->repo_name;
 
-        $branchData = $client
-            ->retry(2, 200, throw: false)
-            ->get(sprintf('/repos/%s/%s/branches/%s', $owner, $repo, $branch))
-            ->throw()
-            ->json();
+        if ($expectedHeadSha !== null) {
+            // Build on the commit the files were read at. The ref update below
+            // is not forced, so it fails if the branch has moved past it.
+            $commitData = $client
+                ->retry(2, 200, throw: false)
+                ->get(sprintf('/repos/%s/%s/git/commits/%s', $owner, $repo, $expectedHeadSha))
+                ->throw()
+                ->json();
 
-        $latestSha = $branchData['commit']['sha'];
-        $treeSha = $branchData['commit']['commit']['tree']['sha'];
+            $latestSha = $expectedHeadSha;
+            $treeSha = data_get($commitData, 'tree.sha');
+
+            throw_unless(is_string($treeSha), RuntimeException::class, 'GitHub returned no tree for the expected head commit.');
+        } else {
+            $branchData = $client
+                ->retry(2, 200, throw: false)
+                ->get(sprintf('/repos/%s/%s/branches/%s', $owner, $repo, $branch))
+                ->throw()
+                ->json();
+
+            $latestSha = $branchData['commit']['sha'];
+            $treeSha = $branchData['commit']['commit']['tree']['sha'];
+        }
 
         $treeItems = [];
 
@@ -113,11 +130,22 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
 
         $commitSha = $newCommit['sha'];
 
-        $client
-            ->patch(sprintf('/repos/%s/%s/git/refs/heads/%s', $owner, $repo, $branch), [
-                'sha' => $commitSha,
-            ])
-            ->throw();
+        try {
+            $client
+                ->patch(sprintf('/repos/%s/%s/git/refs/heads/%s', $owner, $repo, $branch), [
+                    'sha' => $commitSha,
+                    'force' => false,
+                ])
+                ->throw();
+        } catch (RequestException $requestException) {
+            if ($expectedHeadSha !== null
+                && $requestException->response->status() === 422
+                && str_contains(mb_strtolower($requestException->response->body()), 'fast forward')) {
+                throw DeploymentBranchMovedException::forBranch($branch, $requestException);
+            }
+
+            throw $requestException;
+        }
 
         return $commitSha;
     }
@@ -159,17 +187,12 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
             ->get(sprintf('/repos/%s/%s/pulls', $conn->repo_owner, $conn->repo_name), [
                 'state' => 'open',
                 'head' => sprintf('%s:%s', $conn->repo_owner, $headBranch),
-                'base' => $conn->default_branch,
             ])
             ->throw()
             ->json();
-        $pullRequests = $this->responseList($response);
+        $preferred = $this->preferDefaultBase($this->responseList($response), 'base.ref', $conn->default_branch);
 
-        if (! isset($pullRequests[0])) {
-            return null;
-        }
-
-        return $this->pullRequestDataFromResponse($pullRequests[0]);
+        return $preferred === null ? null : $this->pullRequestDataFromResponse($preferred);
     }
 
     public function enableAutoMerge(DeploymentConnection $conn, int|string $pullRequestId): void
@@ -252,7 +275,7 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
         $statuses = $this->evidencePages($this->client($conn), $path . '/status', 'github', 'statuses', 'total_count');
 
         foreach ($checks['items'] as $check) {
-            if (in_array($check['conclusion'] ?? null, ['failure', 'cancelled', 'timed_out', 'action_required', 'neutral', 'skipped', 'stale', 'startup_failure'], true)) {
+            if (in_array($check['conclusion'] ?? null, ['failure', 'cancelled', 'timed_out', 'action_required', 'stale', 'startup_failure'], true)) {
                 return 'failure';
             }
         }
@@ -268,7 +291,9 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
         }
 
         foreach ($checks['items'] as $check) {
-            if (($check['status'] ?? null) !== 'completed' || ($check['conclusion'] ?? null) !== 'success') {
+            // GitHub treats neutral and skipped conclusions as passing for required
+            // checks, so an optional or path-filtered check never blocks a merge.
+            if (($check['status'] ?? null) !== 'completed' || ! in_array($check['conclusion'] ?? null, ['success', 'neutral', 'skipped'], true)) {
                 return 'pending';
             }
         }
@@ -279,14 +304,19 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
             }
         }
 
-        return 'success';
+        // Neutral and skipped checks never block, but they prove nothing either:
+        // at least one check or status must actually have passed.
+        $passed = array_filter($checks['items'], static fn (array $check): bool => $check['conclusion'] === 'success') !== []
+            || $statuses['items'] !== [];
+
+        return $passed ? 'success' : 'pending';
     }
 
     private function client(DeploymentConnection $conn): PendingRequest
     {
         return $this->http
             ->baseUrl('https://api.github.com')
-            ->withToken($conn->access_token_encrypted)
+            ->withToken($conn->usableAccessToken())
             ->withHeader('Accept', 'application/vnd.github+json')
             ->withHeader('X-GitHub-Api-Version', '2022-11-28')
             ->retry(2, 200, throw: false)
@@ -298,7 +328,7 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
     {
         return $this->http
             ->baseUrl('https://api.github.com')
-            ->withToken($conn->access_token_encrypted)
+            ->withToken($conn->usableAccessToken())
             ->withHeader('Accept', 'application/vnd.github+json')
             ->withHeader('X-GitHub-Api-Version', '2022-11-28')
             ->retry(2, 200, throw: false)

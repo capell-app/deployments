@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchMovedException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Services\GitProvider\GitLabProvider;
 use Illuminate\Http\Client\Request;
@@ -132,6 +133,11 @@ it('opens a merge request on GitLab', function (): void {
     expect($pr)->toBeInstanceOf(PullRequestData::class);
     expect($pr->id)->toBe(7);
     expect($pr->merged)->toBeFalse();
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && str_ends_with($request->url(), '/merge_requests')
+        && $request['source_branch'] === 'capell-install-foo'
+        && $request['target_branch'] === 'main');
 });
 
 it('enables auto-merge on GitLab MR', function (): void {
@@ -220,7 +226,7 @@ it('finds an existing GitLab merge request for the requested branch', function (
     Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
         && $request['state'] === 'opened'
         && $request['source_branch'] === 'feature/package'
-        && $request['target_branch'] === 'main');
+        && ! isset($request['target_branch']));
 })->with(['existing merge request' => [true], 'no merge request' => [false]]);
 
 it('reads merged GitLab merge request details', function (): void {
@@ -251,3 +257,36 @@ it('aggregates GitLab pipeline status with failure taking precedence', function 
     'all successful' => [[['status' => 'success']], 'success'],
     'empty statuses remain pending' => [[], 'pending'],
 ]);
+
+it('sends the last commit of each file and refuses a GitLab file changed since it was read', function (): void {
+    $conn = DeploymentConnection::factory()->gitlab()->create(['repo_owner' => 'acme', 'repo_name' => 'app']);
+    Http::fake(['gitlab.com/api/v4/projects/*/repository/commits' => Http::response(['message' => 'You are attempting to update a file that has changed since you started editing it.'], 400)]);
+
+    expect(fn (): string => resolve(GitLabProvider::class)->commitFiles($conn, 'main', 'Install package', [
+        new RepoFile('composer.json', '{"require":{}}', lastCommitId: 'file-commit'),
+    ], 'read-sha'))->toThrow(DeploymentBranchMovedException::class);
+
+    Http::assertSent(fn (Request $request): bool => data_get($request->data(), 'actions.0.last_commit_id') === 'file-commit');
+});
+
+it('reads a GitLab file at the requested ref with its last commit', function (): void {
+    $conn = DeploymentConnection::factory()->gitlab()->create(['repo_owner' => 'acme', 'repo_name' => 'app']);
+    Http::fake(['gitlab.com/api/v4/projects/*/repository/files/*' => Http::response(['content' => base64_encode('{}'), 'blob_id' => 'blob', 'last_commit_id' => 'file-commit'])]);
+
+    $file = resolve(GitLabProvider::class)->getFile($conn, 'composer.json', 'read-sha');
+
+    expect($file->lastCommitId)->toBe('file-commit');
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'ref=read-sha'));
+});
+
+it('ignores GitLab merge requests from a fork with the same branch name', function (): void {
+    $conn = DeploymentConnection::factory()->gitlab()->create(['repo_owner' => 'acme', 'repo_name' => 'app', 'default_branch' => 'main']);
+    $mergeRequest = static fn (int $iid, int $sourceProject): array => [
+        'iid' => $iid, 'web_url' => 'https://gitlab.com/acme/app/-/merge_requests/' . $iid, 'state' => 'opened',
+        'source_branch' => 'capell/x', 'target_branch' => 'main', 'sha' => 'sha-' . $iid,
+        'project_id' => 10, 'source_project_id' => $sourceProject,
+    ];
+    Http::fake(['*' => Http::response([$mergeRequest(1, 99), $mergeRequest(2, 10)])]);
+
+    expect(resolve(GitLabProvider::class)->findOpenPullRequestForBranch($conn, 'capell/x')?->id)->toBe(2);
+});

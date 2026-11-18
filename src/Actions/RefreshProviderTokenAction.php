@@ -8,12 +8,17 @@ use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Models\DeploymentConnection;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use RuntimeException;
 
 /**
  * @method static DeploymentConnection run(DeploymentConnection $connection)
@@ -23,17 +28,59 @@ final class RefreshProviderTokenAction
     use AsFake;
     use AsObject;
 
+    private const int LOCK_WAIT_SECONDS = 15;
+
+    public static function lockKey(DeploymentConnection $connection): string
+    {
+        return sprintf('capell-deployments:token-refresh:%d', $connection->id);
+    }
+
+    public static function lockSeconds(): int
+    {
+        $timeout = config('capell-deployments.http_timeout', 10);
+
+        return max(30, (is_numeric($timeout) ? max(1, (int) $timeout) : 10) + 10);
+    }
+
+    public static function tokenLock(DeploymentConnection $connection): Lock
+    {
+        $configuredStore = config('capell-deployments.publish_lock_store');
+        $store = Cache::store(is_string($configuredStore) && $configuredStore !== '' ? $configuredStore : null)->getStore();
+        throw_unless($store instanceof LockProvider, RuntimeException::class, 'The configured Deployments token lock store cannot hold locks.');
+
+        return $store->lock(self::lockKey($connection), self::lockSeconds());
+    }
+
     public function handle(DeploymentConnection $connection): DeploymentConnection
     {
-        if (! $this->shouldRefresh($connection)) {
+        if (! $this->shouldRefresh($connection) || $connection->provider === GitProviderType::GitHub) {
             return $connection;
         }
 
-        return match ($connection->provider) {
-            GitProviderType::GitLab => $this->refreshGitLab($connection),
-            GitProviderType::Bitbucket => $this->refreshBitbucket($connection),
-            GitProviderType::GitHub => $connection,
-        };
+        // GitLab and Bitbucket rotate the refresh token on use, so two parallel
+        // refreshes would let the loser present a revoked token and break the
+        // connection. Serialise per connection and re-read under the lock.
+        $lock = self::tokenLock($connection);
+
+        try {
+            $refreshed = $lock->block(self::LOCK_WAIT_SECONDS, function () use ($connection): DeploymentConnection {
+                $current = $connection->fresh() ?? $connection;
+
+                if (! $current->is_active || ! $this->shouldRefresh($current)) {
+                    return $current;
+                }
+
+                return match ($current->provider) {
+                    GitProviderType::GitLab => $this->refreshGitLab($current),
+                    GitProviderType::Bitbucket => $this->refreshBitbucket($current),
+                    GitProviderType::GitHub => $current,
+                };
+            });
+
+            return $refreshed instanceof DeploymentConnection ? $refreshed : $connection;
+        } catch (LockTimeoutException) {
+            return $connection->fresh() ?? $connection;
+        }
     }
 
     private function shouldRefresh(DeploymentConnection $connection): bool
@@ -52,7 +99,7 @@ final class RefreshProviderTokenAction
     private function refreshGitLab(DeploymentConnection $connection): DeploymentConnection
     {
         try {
-            $tokenResponse = Http::timeout($this->httpTimeout())
+            $tokenResponse = Http::connectTimeout(5)->timeout($this->httpTimeout())
                 ->post('https://gitlab.com/oauth/token', [
                     'client_id' => config('capell-deployments.oauth.gitlab.client_id'),
                     'client_secret' => config('capell-deployments.oauth.gitlab.client_secret'),
@@ -82,6 +129,7 @@ final class RefreshProviderTokenAction
                 $this->configString('capell-deployments.oauth.bitbucket.client_secret'),
             )
                 ->asForm()
+                ->connectTimeout(5)
                 ->timeout($this->httpTimeout())
                 ->post('https://bitbucket.org/site/oauth2/access_token', [
                     'grant_type' => 'refresh_token',

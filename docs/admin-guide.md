@@ -46,7 +46,8 @@ This guide is for the people who keep your site's add-on packages up to date: op
 
 1. Go to **System > Deployment Repository** before connecting a repository.
 2. Choose the **Install policy** that matches how you want package changes applied.
-3. The selected policy is included when you use one of the provider connection actions; it is not saved separately on the page.
+3. The selected policy is included when you use one of the provider connection actions; it is not saved separately on the page, so to change it you disconnect and connect the repository again.
+4. The **Default branch** field works the same way: it defaults to `main`, is used as the base and merge target for publishes, and is set only when you connect.
 
 ### How to disconnect the repository
 
@@ -59,15 +60,29 @@ This guide is for the people who keep your site's add-on packages up to date: op
 
 ### Connect first
 
-- Connect the deployment repository. Nothing happens here until a repository is connected. Enter the **Repository owner or group** and **Repository name**, choose the **Install policy**, pick a provider with **Connect GitHub Repository**, **Connect GitLab Repository**, or **Connect Bitbucket Repository**, and complete the sign-in. This is the repository where Composer requirement changes are published.
+- Connect the deployment repository. Nothing happens here until a repository is connected. Enter the **Repository owner or group** and **Repository name**, enter the **Default branch** if it is not `main`, choose the **Install policy**, pick a provider with **Connect GitHub Repository**, **Connect GitLab Repository**, or **Connect Bitbucket Repository**, and complete the sign-in. This is the repository where Composer requirement changes are published. While this is the only active repository, installing or updating an extension from the Marketplace as a global administrator publishes its requirement here when the change needs a deployment, and it appears in **Recent publishes**. Uninstalling does not remove the requirement from `composer.json`. Without exactly one active repository, the Marketplace shows the Composer command to run instead; connecting a second repository therefore stops publishing until you disconnect one, and the page shows a warning while more than one is connected. Only extensions that have a repository URL are published on update. You also need an OAuth app registered with GitHub, GitLab or Bitbucket and its client ID and secret in the configuration below, or the connect buttons stay disabled.
 
 ### Choose how changes are applied
 
-- Install policy. Decide how package changes are handled once they are published. Pick the option that fits how cautious you want to be, then save. When in doubt, prefer the safer choice and review publishes in **Recent publishes** before relying on them.
+- Install policy. Decide how package changes are handled once they are published. Pick the option that fits how cautious you want to be before you connect; the choice is applied when the connection is made. Use **Save branch and policy** on the connection to change it without reconnecting. On Bitbucket, auto-merge is not performed: the pull request is opened and a person merges it. When in doubt, prefer the safer choice and review publishes in **Recent publishes** before relying on them.
 
 ### Watch, then decide
 
 - Use **Recent publishes** as your status view. **Passed** means complete successful repository checks were observed for the recorded commit; verify merge, installation and the live site separately. **Pending** also covers absent, unavailable, incomplete or unrecognised check evidence; inspect the repository before progressing. **Failed** is the one to act on: tell your developer. A **Requirement-change preview** shows the proposed change and lists the checks still required. Follow the [host verification workflow](overview.admin.md#host-verification-workflow) before treating the requirement as compatible.
+
+### Running more than one server
+
+- Publishes to one repository run one at a time, so two installs never overwrite each other's requirement. The lock lives in the cache. When more than one server can publish, set `CAPELL_DEPLOYMENTS_PUBLISH_LOCK_STORE` to a cache store every server shares, such as `redis`, `database` or `memcached`. A `file` or `array` store only serialises publishes on one server. Every commit also checks that the branch has not moved since `composer.json` was read, so a requirement is never overwritten, but without a shared store busy publishes are retried instead of queued. A publish waits up to `CAPELL_DEPLOYMENTS_PUBLISH_LOCK_WAIT_SECONDS` (15 by default) for another to finish, then asks you to try again.
+
+### Configuration
+
+| Key                         | Environment variable                           | Default             | Purpose                                                                                                                |
+| --------------------------- | ---------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                   | `CAPELL_DEPLOYMENTS_ENABLED`                   | `true`              | Registers the admin page, dashboard widget and Marketplace publisher.                                                  |
+| `http_timeout`              | `CAPELL_DEPLOYMENTS_HTTP_TIMEOUT`              | `10`                | Seconds each provider request may take; also sizes the publish lock.                                                   |
+| `publish_lock_wait_seconds` | `CAPELL_DEPLOYMENTS_PUBLISH_LOCK_WAIT_SECONDS` | `15`                | How long a publish waits for another publish to the same repository.                                                   |
+| `publish_lock_store`        | `CAPELL_DEPLOYMENTS_PUBLISH_LOCK_STORE`        | default cache store | Cache store for the publish lock. Servers that publish to one repository must share it (redis, database or memcached). |
+| `pending_timeout_hours`     | `CAPELL_DEPLOYMENTS_PENDING_TIMEOUT_HOURS`     | `24`                | Hours a publication's checks may stay pending before it is marked timed out.                                           |
 
 ### Disconnecting
 

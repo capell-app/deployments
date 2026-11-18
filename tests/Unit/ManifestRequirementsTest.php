@@ -35,10 +35,6 @@ it('declares only shipped deployment surfaces and capabilities', function (): vo
         ->and($manifest['capabilities'] ?? [])->toBe([
             'deployments',
             'deployments-admin',
-            'deployments-install-policy',
-            'deployments-publish-history',
-            'deployments-publish-idempotency',
-            'deployments-token-refresh',
         ])
         ->and($manifest['commands'] ?? [])->toBe([
             'install' => null,

@@ -8,6 +8,7 @@ use Capell\Deployments\Actions\RefreshProviderTokenAction;
 use Capell\Deployments\Contracts\GitProviderContract;
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchMovedException;
 use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\PendingRequest;
@@ -16,7 +17,7 @@ use Override;
 
 final class GitLabProvider extends AbstractGitProvider implements GitProviderContract
 {
-    public function getFile(DeploymentConnection $conn, string $path): RepoFile
+    public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile
     {
         $encodedProject = urlencode($conn->repoCoordinate());
         $encodedPath = rawurlencode($path);
@@ -26,7 +27,7 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
                 '/projects/%s/repository/files/%s',
                 $encodedProject,
                 $encodedPath,
-            ), ['ref' => $conn->default_branch])
+            ), ['ref' => $ref ?? $conn->default_branch])
             ->throw()
             ->json();
 
@@ -37,6 +38,7 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
             path: $path,
             content: $decoded !== false ? $decoded : '',
             sha: $response['blob_id'],
+            lastCommitId: is_string($lastCommitId = data_get($response, 'last_commit_id')) ? $lastCommitId : null,
         );
     }
 
@@ -69,23 +71,36 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
         string $branch,
         string $commitMessage,
         array $files,
+        ?string $expectedHeadSha = null,
     ): string {
         $encodedProject = urlencode($conn->repoCoordinate());
 
-        $actions = array_map(fn (RepoFile $repoFile): array => [
+        // GitLab refuses an update whose last_commit_id no longer matches the
+        // file, so a change made since the read is never overwritten.
+        $actions = array_map(fn (RepoFile $repoFile): array => array_filter([
             'action' => 'update',
             'file_path' => $repoFile->path,
             'content' => $repoFile->content,
-        ], $files);
+            'last_commit_id' => $expectedHeadSha !== null ? $repoFile->lastCommitId : null,
+        ], static fn (?string $value): bool => $value !== null), $files);
 
-        $response = $this->client($conn)
-            ->post(sprintf('/projects/%s/repository/commits', $encodedProject), [
-                'branch' => $branch,
-                'commit_message' => $commitMessage,
-                'actions' => $actions,
-            ])
-            ->throw()
-            ->json();
+        try {
+            $response = $this->client($conn)
+                ->post(sprintf('/projects/%s/repository/commits', $encodedProject), [
+                    'branch' => $branch,
+                    'commit_message' => $commitMessage,
+                    'actions' => $actions,
+                ])
+                ->throw()
+                ->json();
+        } catch (RequestException $requestException) {
+            if ($expectedHeadSha !== null && in_array($requestException->response->status(), [400, 409], true)
+                && str_contains(mb_strtolower($requestException->response->body()), 'changed since')) {
+                throw DeploymentBranchMovedException::forBranch($branch, $requestException);
+            }
+
+            throw $requestException;
+        }
 
         return $response['id'];
     }
@@ -133,17 +148,21 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
             ->get(sprintf('/projects/%s/merge_requests', $encodedProject), [
                 'state' => 'opened',
                 'source_branch' => $headBranch,
-                'target_branch' => $conn->default_branch,
             ])
             ->throw()
             ->json();
-        $mergeRequests = $this->responseList($response);
 
-        if (! isset($mergeRequests[0])) {
-            return null;
-        }
+        // Only merge requests from this project's own branch: a fork can use
+        // the same branch name.
+        $mergeRequests = array_values(array_filter(
+            $this->responseList($response),
+            static fn (array $mergeRequest): bool => ! isset($mergeRequest['source_project_id'], $mergeRequest['project_id'])
+                || $mergeRequest['source_project_id'] === $mergeRequest['project_id'],
+        ));
 
-        return $this->pullRequestDataFromResponse($mergeRequests[0]);
+        $preferred = $this->preferDefaultBase($mergeRequests, 'target_branch', $conn->default_branch);
+
+        return $preferred === null ? null : $this->pullRequestDataFromResponse($preferred);
     }
 
     public function enableAutoMerge(DeploymentConnection $conn, int|string $pullRequestId): void
@@ -188,7 +207,7 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
         $statuses = $evidence['items'];
 
         foreach ($statuses as $status) {
-            if (in_array($status['status'] ?? null, ['failed', 'canceled', 'skipped'], true)) {
+            if (in_array($status['status'] ?? null, ['failed', 'canceled'], true)) {
                 return 'failure';
             }
         }
@@ -198,12 +217,16 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
         }
 
         foreach ($statuses as $status) {
-            if (($status['status'] ?? null) !== 'success') {
+            // A job skipped by its rules does not fail the pipeline.
+            if (! in_array($status['status'] ?? null, ['success', 'skipped'], true)) {
                 return 'pending';
             }
         }
 
-        return 'success';
+        // Skipped jobs never block, but at least one job must actually have passed.
+        return array_filter($statuses, static fn (array $status): bool => $status['status'] === 'success') !== []
+            ? 'success'
+            : 'pending';
     }
 
     private function client(DeploymentConnection $conn, bool $retry = false): PendingRequest
@@ -212,7 +235,7 @@ final class GitLabProvider extends AbstractGitProvider implements GitProviderCon
 
         $request = $this->http
             ->baseUrl('https://gitlab.com/api/v4')
-            ->withHeader('PRIVATE-TOKEN', $conn->access_token_encrypted)
+            ->withHeader('PRIVATE-TOKEN', $conn->usableAccessToken())
             ->withHeader('Content-Type', 'application/json')
             ->timeout($this->httpTimeout())
             ->connectTimeout(5);

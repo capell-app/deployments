@@ -305,3 +305,17 @@ it('handles OAuth timeouts without persisting a partial connection', function (G
     );
     expect(DeploymentConnection::query()->count())->toBe(0);
 })->with('deployment OAuth providers')->with(['token', 'user']);
+
+it('connects the repository on the branch chosen before the oauth round trip', function (): void {
+    $state = CreateOAuthStateAction::run(GitProviderType::GitHub, 'capell-owner', 'capell-app', defaultBranch: 'release/1.x');
+
+    Http::fake([
+        'https://github.com/login/oauth/access_token' => Http::response(['access_token' => 'github-access-token']),
+        'https://api.github.com/user' => Http::response(['id' => 123, 'login' => 'capell-owner']),
+    ]);
+
+    $this->get(route('capell-deployments.oauth.github', ['code' => 'github-code', 'state' => $state]))
+        ->assertRedirect(DeploymentConnectionPage::getUrl());
+
+    expect(DeploymentConnection::query()->where('repo_name', 'capell-app')->value('default_branch'))->toBe('release/1.x');
+});

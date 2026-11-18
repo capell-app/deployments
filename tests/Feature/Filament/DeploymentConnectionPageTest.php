@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Deployments\Actions\ConnectDeploymentAction;
+use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Jobs\RefreshDeploymentPublicationStatusJob;
 use Capell\Deployments\Models\DeploymentConnection;
@@ -43,7 +46,7 @@ it('returns a Filament compatible navigation icon', function (): void {
 
 it('uses clear deployment repository navigation labels', function (): void {
     expect(DeploymentConnectionPage::getNavigationLabel())->toBe('Deployment Repository')
-        ->and(DeploymentConnectionPage::getNavigationGroup())->toBe('System')
+        ->and(DeploymentConnectionPage::getNavigationGroup())->toBe(NavigationGroupEnum::Developer)
         ->and((new DeploymentConnectionPage)->getTitle())->toBe('Deployment Repository');
 });
 
@@ -151,9 +154,27 @@ it('allows connection managers to disconnect active connections', function (): v
 
     test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
 
+    $publication = DeploymentPublication::query()->create([
+        'deployment_connection_id' => $connection->id,
+        'provider' => $connection->provider,
+        'repo_owner' => $connection->repo_owner,
+        'repo_name' => $connection->repo_name,
+        'composer_package' => 'capell/kept-history',
+        'commit_sha' => 'commit-sha',
+        'status' => 'success',
+        'dry_run' => false,
+    ]);
+
     (new DeploymentConnectionPage)->disconnect(deploymentConnectionPageModelKey($connection));
 
-    expect(DeploymentConnection::query()->whereKey($connection->getKey())->exists())->toBeFalse();
+    $disconnected = DeploymentConnection::query()->whereKey($connection->getKey())->first();
+
+    expect($disconnected)->not->toBeNull()
+        ->and($disconnected?->is_active)->toBeFalse()
+        ->and($disconnected?->access_token_encrypted)->toBe('')
+        ->and($disconnected?->refresh_token_encrypted)->toBeNull()
+        ->and(DeploymentPublication::query()->whereKey($publication->getKey())->exists())->toBeTrue()
+        ->and((new DeploymentConnectionPage)->getConnections())->toBe([]);
 });
 
 it('queues stale provider status refreshes instead of making provider requests while rendering', function (): void {
@@ -259,3 +280,44 @@ it('keeps terminal and dry-run publications unavailable for cancellation', funct
     'dry-run legacy success' => ['success', null, true],
     'dry-run pending' => ['pending', null, true],
 ]);
+
+it('carries the chosen branch into the oauth state and refuses an unsafe branch name', function (): void {
+    Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
+    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    config()->set('capell-deployments.oauth.github.client_id', 'github-client-id');
+
+    $page = new DeploymentConnectionPage;
+    $page->repoOwner = 'capell';
+    $page->repoName = 'app';
+    $page->defaultBranch = 'release/1.x';
+    $page->getGitHubOAuthUrl();
+
+    expect(session('capell-deployments.oauth_state.github.default_branch'))->toBe('release/1.x');
+
+    foreach (['../main', 'bad branch', 'topic..x', '-delete', 'ends/', 'a.lock', 'a/.b', 'a.lock/b', 'a/.lock'] as $branch) {
+        $page->defaultBranch = $branch;
+
+        expect($page->getConnectProviders()[0]['url'])->toBeNull()
+            ->and($page->getConnectProviders()[0]['disabledReason'])->toBe(__('capell-deployments::plugins.deployment_connection.branch_invalid'))
+            ->and(fn (): string => $page->getGitHubOAuthUrl())->toThrow(HttpException::class);
+    }
+});
+
+it('warns when more than one repository is connected', function (): void {
+    $page = new DeploymentConnectionPage;
+
+    expect($page->hasMultipleConnections())->toBeFalse();
+
+    foreach (['one', 'two'] as $name) {
+        ConnectDeploymentAction::run(GitProviderType::GitHub, 'capell', $name, 'token-' . $name);
+    }
+
+    expect((new DeploymentConnectionPage)->hasMultipleConnections())->toBeTrue();
+});
+
+it('does not warn about a disconnected repository, because the publisher counts active connections only', function (): void {
+    DeploymentConnection::factory()->github()->create(['is_active' => true]);
+    DeploymentConnection::factory()->github()->create(['is_active' => false, 'repo_name' => 'retired']);
+
+    expect((new DeploymentConnectionPage)->hasMultipleConnections())->toBeFalse();
+});

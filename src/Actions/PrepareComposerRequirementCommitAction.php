@@ -59,6 +59,7 @@ final class PrepareComposerRequirementCommitAction
             path: 'composer.json',
             content: json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n",
             sha: $composerJson->sha,
+            lastCommitId: $composerJson->lastCommitId,
         );
     }
 

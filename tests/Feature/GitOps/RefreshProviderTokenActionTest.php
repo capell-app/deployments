@@ -155,3 +155,48 @@ it('does not attempt token refresh when the expiry is unknown', function (): voi
     expect(RefreshProviderTokenAction::run($connection))->toBe($connection);
     Http::assertNothingSent();
 });
+
+it('re-reads the connection under the refresh lock so a stale copy never presents a rotated token', function (): void {
+    config()->set('capell-deployments.oauth.gitlab.client_id', 'gitlab-client-id');
+    config()->set('capell-deployments.oauth.gitlab.client_secret', 'gitlab-client-secret');
+
+    $connection = DeploymentConnection::factory()->gitlab()->create([
+        'access_token_encrypted' => 'expired-access-token',
+        'refresh_token_encrypted' => 'single-use-refresh-token',
+        'token_expires_at' => now()->subMinute(),
+    ]);
+    $first = DeploymentConnection::query()->findOrFail($connection->id);
+    $stale = DeploymentConnection::query()->findOrFail($connection->id);
+
+    Http::fake([
+        'gitlab.com/oauth/token' => Http::sequence()
+            ->push(['access_token' => 'rotated-access-token', 'refresh_token' => 'rotated-refresh-token', 'expires_in' => 7200])
+            ->push(['error' => 'invalid_grant'], 400),
+    ]);
+
+    RefreshProviderTokenAction::run($first);
+    $result = RefreshProviderTokenAction::run($stale);
+
+    expect($result->access_token_encrypted)->toBe('rotated-access-token')
+        ->and($result->refresh_token_encrypted)->toBe('rotated-refresh-token');
+
+    Http::assertSentCount(1);
+});
+
+it('does not refresh a connection that was disconnected before the token lock was acquired', function (): void {
+    $connection = DeploymentConnection::factory()->gitlab()->create([
+        'access_token_encrypted' => 'old-access', 'refresh_token_encrypted' => 'old-refresh',
+        'token_expires_at' => now()->subMinute(),
+    ]);
+    $stale = DeploymentConnection::query()->findOrFail($connection->id);
+    $connection->forceFill(['is_active' => false])->save();
+    Http::fake(['*' => Http::response(['access_token' => 'new-access', 'expires_in' => 3600])]);
+    $result = RefreshProviderTokenAction::run($stale);
+    expect($result->is_active)->toBeFalse()->and($result->access_token_encrypted)->toBe('old-access');
+    Http::assertNothingSent();
+});
+
+it('keeps the token lock longer than the configured provider request timeout', function (): void {
+    config()->set('capell-deployments.http_timeout', 30);
+    expect(RefreshProviderTokenAction::lockSeconds())->toBeGreaterThan(35);
+});

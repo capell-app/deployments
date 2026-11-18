@@ -41,7 +41,9 @@ final class ConnectDeploymentAction
         // required at the database layer.
         $connection->forceFill([
             'default_branch' => $defaultBranch ?? 'main',
-            'install_policy' => $installPolicy,
+            'install_policy' => $provider === GitProviderType::Bitbucket && $installPolicy === InstallPolicy::PullRequestAutoMerge
+                ? InstallPolicy::PullRequestManual
+                : $installPolicy,
             'is_active' => true,
             'access_token_encrypted' => $accessToken,
             'refresh_token_encrypted' => $refreshToken,

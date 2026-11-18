@@ -1,6 +1,6 @@
 {
     "name": "capell-app/deployments",
-    "description": "Connect GitHub, GitLab, or Bitbucket repositories from the Capell admin and publish composer.json changes through reviewed pull requests.",
+    "description": "Records Marketplace package installs, and some updates, in a GitHub, GitLab or Bitbucket repository as a commit or pull request for Capell.",
     "type": "library",
     "license": "proprietary",
     "autoload": {
@@ -28,7 +28,7 @@
         "php": "^8.4",
         "capell-app/admin": "^1.0.66",
         "capell-app/core": "^1.0.75",
-        "capell-app/marketplace": "^1.0",
+        "capell-app/marketplace": "^1.0.10",
         "laravel/framework": "^12.61.1|^13.12.0",
         "lorisleiva/laravel-actions": "^2.8",
         "spatie/laravel-data": "^4.5",

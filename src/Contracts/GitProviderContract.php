@@ -10,16 +10,28 @@ use Capell\Deployments\Models\DeploymentConnection;
 
 interface GitProviderContract
 {
-    public function getFile(DeploymentConnection $conn, string $path): RepoFile;
+    /**
+     * Reads a file at a branch name or commit SHA; the default branch when
+     * no ref is given.
+     */
+    public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile;
 
     public function getBranchCommitSha(DeploymentConnection $conn, string $branch): string;
 
-    /** @param array<int, RepoFile> $files */
+    /**
+     * Commits the files to the branch. With an expected head SHA (the commit
+     * the files were read at), the commit is refused with
+     * DeploymentBranchMovedException when the branch has moved past it, so a
+     * concurrent change is never overwritten.
+     *
+     * @param  array<int, RepoFile>  $files
+     */
     public function commitFiles(
         DeploymentConnection $conn,
         string $branch,
         string $commitMessage,
         array $files,
+        ?string $expectedHeadSha = null,
     ): string;
 
     public function createBranch(DeploymentConnection $conn, string $branchName, string $fromCommitSha): void;
@@ -31,6 +43,7 @@ interface GitProviderContract
         string $body,
     ): PullRequestData;
 
+    /** The open pull request from this head branch, whatever its base branch. */
     public function findOpenPullRequestForBranch(DeploymentConnection $conn, string $headBranch): ?PullRequestData;
 
     public function enableAutoMerge(DeploymentConnection $conn, int|string $pullRequestId): void;

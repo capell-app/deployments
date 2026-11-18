@@ -25,16 +25,20 @@ use Capell\Deployments\Support\DeploymentPublishHookRegistry;
 use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    Role::findOrCreate('super_admin', 'web');
+    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage')->assignRole('super_admin'));
 });
 
 function publishAuthorizedComposerRequirement(
@@ -95,6 +99,17 @@ it('fails closed when the current actor cannot manage deployment connections', f
         new ComposerRequirementData('capell/example', '^1.0'),
         $connection,
     ))->toThrow(AuthorizationException::class);
+});
+
+it('fails closed when a site-scoped actor holds the deployment permission', function (): void {
+    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    $connection = DeploymentConnection::factory()->github()->create();
+
+    expect(fn (): PublishComposerChangeResultData => publishAuthorizedComposerRequirement(
+        new ComposerRequirementData('capell/example', '^1.0'),
+        $connection,
+    ))->toThrow(AuthorizationException::class)
+        ->and(DeploymentPublicationAuthorization::query()->count())->toBe(0);
 });
 
 it('rejects tampered and replayed publication operations', function (): void {
@@ -230,7 +245,7 @@ it('emits a deployment publish failed event before rethrowing provider failures'
 
     $provider = new class implements GitProviderContract
     {
-        public function getFile(DeploymentConnection $conn, string $path): RepoFile
+        public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile
         {
             return new RepoFile(
                 path: $path,
@@ -244,7 +259,7 @@ it('emits a deployment publish failed event before rethrowing provider failures'
             return 'branch-commit-sha';
         }
 
-        public function commitFiles(DeploymentConnection $conn, string $branch, string $commitMessage, array $files): string
+        public function commitFiles(DeploymentConnection $conn, string $branch, string $commitMessage, array $files, ?string $expectedHeadSha = null): string
         {
             throw new RuntimeException('Provider refused the commit.');
         }
@@ -358,7 +373,7 @@ it('publishes composer requirements through pull requests and enables automerge 
         ->and($provider->branches)->toHaveCount(1)
         ->and($provider->branches[0]['from'])->toBe('branch-commit-sha')
         ->and($provider->commits)->toHaveCount(1)
-        ->and($provider->commits[0]['branch'])->toBe('capell/add-extension-pr-extension')
+        ->and($provider->commits[0]['branch'])->toBe(PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/pr-extension', '^3.0')))
         ->and($provider->deployStatusCommitShas)->toBe(['commit-sha'])
         ->and($provider->autoMergedPullRequestIds)->toBe([123]);
 });
@@ -417,11 +432,12 @@ it('reuses an open composer requirement pull request for the same package branch
         id: 456,
         url: 'https://github.test/pull/456',
         state: 'open',
-        headBranch: 'capell/add-extension-pr-extension',
+        headBranch: PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/pr-extension', '^3.0')),
         baseBranch: 'main',
         headSha: 'existing-sha',
         merged: false,
     );
+    $provider->composerContentAtRef['existing-sha'] = '{"require":{"php":"^8.3","capell/pr-extension":"^3.0"}}';
 
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
@@ -440,7 +456,7 @@ it('reuses an open composer requirement pull request for the same package branch
     expect($result->pullRequestUrl)->toBe('https://github.test/pull/456')
         ->and($result->pullRequestId)->toBe(456)
         ->and($result->commitSha)->toBe('existing-sha')
-        ->and($result->branchName)->toBe('capell/add-extension-pr-extension')
+        ->and($result->branchName)->toBe(PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/pr-extension', '^3.0')))
         ->and($provider->branches)->toBeEmpty()
         ->and($provider->commits)->toBeEmpty()
         ->and($provider->deployStatusCommitShas)->toBe(['existing-sha'])
@@ -532,7 +548,7 @@ it('does not contact the provider or change guarded cancellation records', funct
 it('reports a requirement preview rather than compatibility for a valid but conflicting requirement', function (InstallPolicy $policy, bool $existing): void {
     $provider = new FakeComposerPublisher;
     if ($existing && $policy !== InstallPolicy::DirectCommit) {
-        $provider->existingPullRequest = new PullRequestData(123, 'https://github.test/pull/123', 'open', 'capell/add-extension-incompatible', 'main', 'old-sha', false);
+        $provider->existingPullRequest = new PullRequestData(123, 'https://github.test/pull/123', 'open', PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/incompatible', '^2.0')), 'main', 'old-sha', false);
     }
 
     $provider->composerContent = '{"require":{"php":"^8.3"},"conflict":{"capell/incompatible":"*"}}';
@@ -563,3 +579,419 @@ it('reports a requirement preview rather than compatibility for a valid but conf
         ->assertSee('capell/incompatible')
         ->assertSee('^2.0');
 })->with([InstallPolicy::DirectCommit, InstallPolicy::PullRequestManual, InstallPolicy::PullRequestAutoMerge])->with([true, false]);
+
+it('hands a partly published operation back for a retry that completes it', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->openPullRequestFailures = 1;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $requirement = new ComposerRequirementData('capell/partial-extension', '^1.0');
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
+
+    expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+        ->toThrow(RuntimeException::class, 'Provider refused the pull request.');
+
+    expect(DeploymentPublicationAuthorization::query()->where('operation_id', $operation->operationId)->value('consumed_at'))->toBeNull()
+        ->and($provider->branches)->toHaveCount(1)
+        ->and(DeploymentPublication::query()->count())->toBe(0);
+
+    $result = PublishComposerRequirementAction::run($operation, $connection);
+
+    // The first attempt's branch has no open pull request, so it is left alone
+    // and the retry publishes on the next free name.
+    expect($result->pullRequestUrl)->toBe('https://github.test/pull/123')
+        ->and($result->branchName)->toBe(PublishComposerRequirementAction::branchNameFor($requirement) . '-2')
+        ->and($provider->branches)->toHaveCount(2)
+        ->and(DeploymentPublicationAuthorization::query()->where('operation_id', $operation->operationId)->value('consumed_at'))->not->toBeNull()
+        ->and(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('refuses a second publish to the same repository while one is running', function (): void {
+    $provider = new FakeComposerPublisher;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    $requirement = new ComposerRequirementData('capell/locked-extension', '^1.0');
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
+    $held = Cache::lock(PublishComposerRequirementAction::repositoryLockKey($connection), 120);
+
+    config()->set('capell-deployments.publish_lock_wait_seconds', 0);
+
+    expect($held->get())->toBeTrue();
+
+    try {
+        expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+            ->toThrow(RuntimeException::class, __('capell-deployments::plugins.deployment_connection.publish_lock_busy'));
+    } finally {
+        $held->release();
+    }
+
+    expect($provider->commits)->toBe([])
+        ->and(DeploymentPublicationAuthorization::query()->where('operation_id', $operation->operationId)->value('consumed_at'))->toBeNull();
+
+    PublishComposerRequirementAction::run($operation, $connection);
+
+    expect($provider->commits)->toHaveCount(1);
+});
+
+it('refuses an interleaved publish to the same repository and keeps both requirements', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->keepsCommittedComposer = true;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    $first = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/first-extension', '^1.0'));
+    $second = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/second-extension', '^2.0'));
+    $refused = null;
+
+    config()->set('capell-deployments.publish_lock_wait_seconds', 0);
+
+    // The second install starts while the first has read composer.json and
+    // not yet written it back: without the lock it would commit first and the
+    // first install would then overwrite its requirement.
+    // Publish through the binding other callers resolve.
+    $provider->afterFirstRead = function () use ($second, &$refused): void {
+        try {
+            resolve(PublishesComposerChanges::class)->publish($second);
+        } catch (RuntimeException $runtimeException) {
+            $refused = $runtimeException;
+        }
+    };
+
+    resolve(PublishesComposerChanges::class)->publish($first);
+
+    expect($refused)->toBeInstanceOf(RuntimeException::class)
+        ->and($refused?->getMessage())->toBe(__('capell-deployments::plugins.deployment_connection.publish_lock_busy'));
+
+    PublishComposerRequirementAction::run($second, $connection);
+
+    expect(json_decode($provider->composerContent, associative: true, flags: JSON_THROW_ON_ERROR))
+        ->toMatchArray(['require' => ['php' => '^8.3', 'capell/first-extension' => '^1.0', 'capell/second-extension' => '^2.0']]);
+});
+
+it('keeps a recorded publication consumed when an after-publish hook fails', function (): void {
+    $provider = new FakeComposerPublisher;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/hooked-extension', '^1.0'));
+    resolve(DeploymentPublishHookRegistry::class)->afterPublish(static function (): void {
+        throw new RuntimeException('After-publish hook failed.');
+    });
+
+    expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+        ->toThrow(RuntimeException::class, 'After-publish hook failed.');
+
+    expect(DeploymentPublicationAuthorization::query()->where('operation_id', $operation->operationId)->value('consumed_at'))->not->toBeNull()
+        ->and(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+        ->toThrow(AuthorizationException::class)
+        ->and($provider->commits)->toHaveCount(1)
+        ->and(DeploymentPublication::query()->count())->toBe(1);
+});
+
+it('does not add an empty commit when the requirement is already on the default branch', function (): void {
+    $provider = new FakeComposerPublisher;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    $requirement = new ComposerRequirementData('capell/present-extension', '^1.0');
+    $provider->composerContent = PrepareComposerRequirementCommitAction::run($requirement, $provider->getFile($connection, 'composer.json'))->content;
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
+
+    $result = PublishComposerRequirementAction::run($operation, $connection);
+
+    expect($provider->commits)->toBe([])
+        ->and($result->commitSha)->toBe('branch-commit-sha');
+});
+
+it('keeps a requirement that lands after the lock expired mid-publish', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->keepsCommittedComposer = true;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    $slow = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/slow-extension', '^1.0'));
+    $fast = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/fast-extension', '^2.0'));
+
+    // The slow publish has read composer.json when its lock expires; the fast
+    // one then takes the lock and commits its requirement first.
+    $provider->afterFirstRead = function () use ($fast, $connection): void {
+        Cache::lock(PublishComposerRequirementAction::repositoryLockKey($connection))->forceRelease();
+        PublishComposerRequirementAction::run($fast, $connection);
+    };
+
+    PublishComposerRequirementAction::run($slow, $connection);
+
+    expect(json_decode($provider->composerContent, associative: true, flags: JSON_THROW_ON_ERROR))
+        ->toMatchArray(['require' => ['php' => '^8.3', 'capell/fast-extension' => '^2.0', 'capell/slow-extension' => '^1.0']])
+        ->and($provider->commits)->toHaveCount(2);
+});
+
+it('opens its own pull request for a package that shares a short name with another', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->existingPullRequest = new PullRequestData(
+        id: 77,
+        url: 'https://github.test/pull/77',
+        state: 'open',
+        headBranch: PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('vendor-a/seo', '^1.0')),
+        baseBranch: 'main',
+        headSha: 'vendor-a-head',
+        merged: false,
+    );
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('vendor-b/seo', '^1.0'));
+
+    $result = PublishComposerRequirementAction::run($operation, $connection);
+
+    expect($result->branchName)->toBe(PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('vendor-b/seo', '^1.0')))
+        ->and($result->pullRequestId)->toBe(123)
+        ->and($provider->commits)->toHaveCount(1)
+        ->and($provider->commits[0]['branch'])->toBe(PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('vendor-b/seo', '^1.0')));
+});
+
+it('commits a changed constraint to the open pull request for the same package', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->existingPullRequest = new PullRequestData(
+        id: 88,
+        url: 'https://github.test/pull/88',
+        state: 'open',
+        headBranch: PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/seo-suite', '^2.0')),
+        baseBranch: 'main',
+        headSha: 'open-pr-head',
+        merged: false,
+    );
+    $provider->composerContentAtRef['open-pr-head'] = '{"require":{"php":"^8.3","capell/seo-suite":"^1.0"}}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/seo-suite', '^2.0'));
+
+    $result = PublishComposerRequirementAction::run($operation, $connection);
+
+    expect($provider->commits)->toHaveCount(1)
+        ->and($provider->commits[0]['branch'])->toBe(PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/seo-suite', '^2.0')))
+        ->and(data_get(json_decode($provider->commits[0]['files'][0]->content, associative: true, flags: JSON_THROW_ON_ERROR), 'require'))
+        ->toMatchArray(['capell/seo-suite' => '^2.0'])
+        ->and($result->pullRequestId)->toBe(88)
+        ->and($result->commitSha)->toBe('commit-sha');
+});
+
+it('records the open pull request without a commit when it already holds the requirement', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->existingPullRequest = new PullRequestData(
+        id: 89,
+        url: 'https://github.test/pull/89',
+        state: 'open',
+        headBranch: PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/seo-suite', '^2.0')),
+        baseBranch: 'main',
+        headSha: 'open-pr-head',
+        merged: false,
+    );
+    $provider->composerContentAtRef['open-pr-head'] = '{"require":{"php":"^8.3","capell/seo-suite":"^2.0"}}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/seo-suite', '^2.0'));
+
+    $result = PublishComposerRequirementAction::run($operation, $connection);
+
+    expect($provider->commits)->toBe([])
+        ->and($result->pullRequestId)->toBe(89)
+        ->and($result->commitSha)->toBe('open-pr-head');
+});
+
+it('records the default branch without a pull request when it already holds the requirement', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->composerContent = '{"require":{"php":"^8.3","capell/merged-extension":"^1.0"}}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/merged-extension', '^1.0'));
+
+    $result = PublishComposerRequirementAction::run($operation, $connection);
+
+    expect($provider->commits)->toBe([])
+        ->and($provider->branches)->toBe([])
+        ->and($result->pullRequestUrl)->toBeNull()
+        ->and($result->commitSha)->toBe('branch-commit-sha');
+});
+
+it('gives Composer names that slug alike their own branches', function (): void {
+    $names = ['vendor-a/seo', 'vendor/a-seo', 'vendor/a_seo', 'vendor/a.seo'];
+    $branches = array_map(
+        static fn (string $name): string => PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData($name, '^1.0')),
+        $names,
+    );
+
+    expect(array_unique($branches))->toHaveCount(count($names));
+
+    foreach ($branches as $branch) {
+        expect($branch)->toMatch('#^capell/add-extension-[a-z0-9-]+-[0-9a-f]{8}$#');
+    }
+});
+
+it('holds the repository lock for the whole worst-case stage at the configured timeout', function (): void {
+    // 48 provider calls, each up to two attempts of (HTTP + connect timeout) plus the retry pause.
+    config()->set('capell-deployments.http_timeout', 10);
+
+    expect(PublishComposerRequirementAction::lockSeconds())->toBe(48 * (2 * (10 + 5) + 1));
+
+    config()->set('capell-deployments.http_timeout', 30);
+
+    expect(PublishComposerRequirementAction::lockSeconds())->toBe(48 * (2 * (30 + 5) + 1));
+});
+
+it('leaves a branch without an open pull request alone and publishes on the next free name', function (): void {
+    $provider = new FakeComposerPublisher;
+    $requirement = new ComposerRequirementData('capell/returning-extension', '^2.0');
+    $branch = PublishComposerRequirementAction::branchNameFor($requirement);
+    // Left over at the default head, for example after its pull request merged.
+    $provider->branchHeads[$branch] = 'branch-commit-sha';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+
+    $result = PublishComposerRequirementAction::run(AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement), $connection);
+
+    expect($result->branchName)->toBe($branch . '-2')
+        ->and($provider->branches)->toBe([['branch' => $branch . '-2', 'from' => 'branch-commit-sha']])
+        ->and(collect($provider->commits)->pluck('branch')->all())->toBe([$branch . '-2'])
+        ->and($result->pullRequestId)->toBe(123);
+});
+
+it('does not touch a pull request from the same branch into another base', function (): void {
+    $provider = new FakeComposerPublisher;
+    $requirement = new ComposerRequirementData('capell/staging-extension', '^1.0');
+    $branch = PublishComposerRequirementAction::branchNameFor($requirement);
+    $provider->branchHeads[$branch] = 'staging-pr-head';
+    $provider->otherOpenPullRequests[] = new PullRequestData(55, 'https://github.test/pull/55', 'open', $branch, 'staging', 'staging-pr-head', false);
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+
+    $result = PublishComposerRequirementAction::run(AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement), $connection);
+
+    expect($result->branchName)->toBe($branch . '-2')
+        ->and(collect($provider->commits)->pluck('branch')->all())->toBe([$branch . '-2'])
+        ->and($result->pullRequestId)->toBe(123);
+});
+
+it('fails clearly when every candidate branch is in use', function (): void {
+    $provider = new FakeComposerPublisher;
+    $requirement = new ComposerRequirementData('capell/busy-extension', '^1.0');
+    $branch = PublishComposerRequirementAction::branchNameFor($requirement);
+    $provider->branchHeads[$branch] = 'old';
+
+    foreach (range(2, 10) as $suffix) {
+        $provider->branchHeads[$branch . '-' . $suffix] = 'old';
+    }
+
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
+
+    expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+        ->toThrow(RuntimeException::class, __('capell-deployments::plugins.deployment_connection.publish_no_free_branch', ['branch' => $branch, 'count' => 10]));
+
+    expect($provider->branches)->toBe([])
+        ->and($provider->commits)->toBe([]);
+});
+
+it('keeps both overlapping publishes of one package when the lock expires mid-stage', function (): void {
+    $provider = new FakeComposerPublisher;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $requirement = new ComposerRequirementData('capell/overlapping-extension', '^1.0');
+    $first = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
+    $second = AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement);
+    $branch = PublishComposerRequirementAction::branchNameFor($requirement);
+
+    // The first publish has read the default branch when its lock expires and
+    // the second runs to completion.
+    $provider->afterFirstRead = function () use ($second, $connection): void {
+        Cache::lock(PublishComposerRequirementAction::repositoryLockKey($connection))->forceRelease();
+        PublishComposerRequirementAction::run($second, $connection);
+    };
+
+    $result = PublishComposerRequirementAction::run($first, $connection);
+
+    expect($provider->branches)->toBe([['branch' => $branch, 'from' => 'branch-commit-sha']])
+        ->and($provider->commits)->toHaveCount(1)
+        ->and(data_get(json_decode($provider->commits[0]['files'][0]->content, associative: true, flags: JSON_THROW_ON_ERROR), 'require'))
+        ->toMatchArray(['capell/overlapping-extension' => '^1.0'])
+        ->and($result->pullRequestId)->toBe(123)
+        ->and(DeploymentPublication::query()->count())->toBe(2);
+});
+
+it('reuses an open pull request opened under the branch name used before the upgrade', function (): void {
+    $provider = new FakeComposerPublisher;
+    $requirement = new ComposerRequirementData('capell/seo-suite', '^2.0');
+    $provider->existingPullRequest = new PullRequestData(77, 'https://github.test/pull/77', 'open', 'capell/add-extension-seo-suite', 'main', 'legacy-head', false);
+    $provider->composerContentAtRef['legacy-head'] = '{"require":{"php":"^8.3","capell/seo-suite":"^1.0"}}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+
+    $result = PublishComposerRequirementAction::run(AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement), $connection);
+
+    expect($result->pullRequestId)->toBe(77)
+        ->and($result->branchName)->toBe('capell/add-extension-seo-suite')
+        ->and($provider->branches)->toBe([])
+        ->and(collect($provider->commits)->pluck('branch')->all())->toBe(['capell/add-extension-seo-suite']);
+});
+
+it('does not reuse a pre-upgrade pull request for another vendor with the same short name', function (): void {
+    $provider = new FakeComposerPublisher;
+    $requirement = new ComposerRequirementData('vendor-b/seo', '^1.0');
+    $provider->existingPullRequest = new PullRequestData(77, 'https://github.test/pull/77', 'open', 'capell/add-extension-seo', 'main', 'vendor-a-head', false);
+    $provider->composerContentAtRef['vendor-a-head'] = '{"require":{"php":"^8.3","vendor-a/seo":"^1.0"}}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+
+    $result = PublishComposerRequirementAction::run(AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement), $connection);
+
+    expect($result->pullRequestId)->toBe(123)
+        ->and($result->branchName)->toBe(PublishComposerRequirementAction::branchNameFor($requirement));
+});
+
+it('still publishes a changed constraint for a package already on the default branch', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->composerContent = '{"require":{"php":"^8.3","capell/upgraded-extension":"^1.0"}}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $requirement = new ComposerRequirementData('capell/upgraded-extension', '^2.0');
+
+    $result = PublishComposerRequirementAction::run(AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement), $connection);
+
+    expect($result->pullRequestId)->toBe(123)
+        ->and(data_get(json_decode($provider->commits[0]['files'][0]->content, associative: true, flags: JSON_THROW_ON_ERROR), 'require.capell/upgraded-extension'))->toBe('^2.0');
+});
+
+it('publishes Composer names whose slugs collide on separate branches', function (): void {
+    $provider = new FakeComposerPublisher;
+    $taken = new ComposerRequirementData('vendor-a/seo', '^1.0');
+    $provider->existingPullRequest = new PullRequestData(77, 'https://github.test/pull/77', 'open', PublishComposerRequirementAction::branchNameFor($taken), 'main', 'vendor-a-head', false);
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $requirement = new ComposerRequirementData('vendor/a-seo', '^1.0');
+
+    $result = PublishComposerRequirementAction::run(AuthorizeComposerPublicationAction::run((string) Str::uuid(), $requirement), $connection);
+
+    expect($result->pullRequestId)->toBe(123)
+        ->and($result->branchName)->toBe(PublishComposerRequirementAction::branchNameFor($requirement))
+        ->and($result->branchName)->not->toBe(PublishComposerRequirementAction::branchNameFor($taken));
+});
+
+it('explains a branch protection refusal', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->createBranchRefusalStatus = 403;
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/protected-extension', '^1.0'));
+
+    expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+        ->toThrow(RuntimeException::class, __('capell-deployments::plugins.deployment_connection.publish_branch_protected'));
+});
+
+it('reports a 403 that does not name branch protection as it is', function (): void {
+    $provider = new FakeComposerPublisher;
+    $provider->createBranchRefusalStatus = 403;
+    $provider->createBranchRefusalBody = '{"message":"You have exceeded a secondary rate limit."}';
+    app()->instance(GitHubProvider::class, $provider);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/limited-extension', '^1.0'));
+
+    expect(fn (): PublishComposerChangeResultData => PublishComposerRequirementAction::run($operation, $connection))
+        ->toThrow(RequestException::class);
+});

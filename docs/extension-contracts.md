@@ -34,9 +34,9 @@ final class GitProviderContractAdapter implements \Capell\Deployments\Contracts\
     }
 
     #[\Override]
-    public function commitFiles(\Capell\Deployments\Models\DeploymentConnection $conn, string $branch, string $commitMessage, array $files): string
+    public function commitFiles(\Capell\Deployments\Models\DeploymentConnection $conn, string $branch, string $commitMessage, array $files, ?string $expectedHeadSha = null): string
     {
-        return $this->backend->commitFiles($conn, $branch, $commitMessage, $files);
+        return $this->backend->commitFiles($conn, $branch, $commitMessage, $files, $expectedHeadSha);
     }
 
     #[\Override]
@@ -70,9 +70,9 @@ final class GitProviderContractAdapter implements \Capell\Deployments\Contracts\
     }
 
     #[\Override]
-    public function getFile(\Capell\Deployments\Models\DeploymentConnection $conn, string $path): \Capell\Deployments\Data\RepoFile
+    public function getFile(\Capell\Deployments\Models\DeploymentConnection $conn, string $path, ?string $ref = null): \Capell\Deployments\Data\RepoFile
     {
-        return $this->backend->getFile($conn, $path);
+        return $this->backend->getFile($conn, $path, $ref);
     }
 
     #[\Override]

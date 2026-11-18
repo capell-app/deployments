@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Deployments\Actions\OAuth\ConsumeOAuthStateAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
-use Capell\Deployments\Actions\OAuth\ValidateOAuthStateAction;
 use Capell\Deployments\Casts\EncryptedString;
 use Capell\Deployments\Data\ComposerRequirementData;
 use Capell\Deployments\Data\PublishComposerChangeResultData;
@@ -54,10 +54,10 @@ it('encrypts and decrypts nullable deployment strings', function (): void {
 });
 
 it('creates and consumes provider oauth state once', function (): void {
-    $state = CreateOAuthStateAction::run(GitProviderType::GitHub);
+    $state = CreateOAuthStateAction::run(GitProviderType::GitHub, 'capell', 'app');
 
     expect($state)->toHaveLength(40)
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeTrue()
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeFalse()
-        ->and(ValidateOAuthStateAction::run(GitProviderType::GitLab, ''))->toBeFalse();
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitHub, $state))->not->toBeNull()
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitHub, $state))->toBeNull()
+        ->and(ConsumeOAuthStateAction::run(GitProviderType::GitLab, ''))->toBeNull();
 });

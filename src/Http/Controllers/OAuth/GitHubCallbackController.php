@@ -80,6 +80,7 @@ final class GitHubCallbackController
             repoOwner: $connectionData->repoOwner,
             repoName: $connectionData->repoName,
             accessToken: $accessToken,
+            defaultBranch: $connectionData->defaultBranch,
             installPolicy: $connectionData->installPolicy,
         );
 

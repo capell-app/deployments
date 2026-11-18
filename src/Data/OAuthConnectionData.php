@@ -15,5 +15,6 @@ final class OAuthConnectionData extends Data
         public string $repoOwner,
         public string $repoName,
         public InstallPolicy $installPolicy,
+        public string $defaultBranch = 'main',
     ) {}
 }

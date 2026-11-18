@@ -1,39 +1,12 @@
 {
-    "whatThisPluginAdds": {
-        "text": "Deployments connects a GitHub, GitLab, or Bitbucket repository and publishes authorised Composer requirement changes through the selected repository policy.",
-        "evidence": [
-            "capell.json",
-            "routes/oauth.php",
-            "src/Services/GitProvider/GitProviderFactory.php",
-            "src/Actions/PublishComposerRequirementAction.php"
-        ]
-    },
-    "surfaceOutcome": {
-        "text": "Operators connect and verify the repository, review publication history, and see connection health from the admin page and system health widget.",
-        "evidence": [
-            "docs/overview.admin.md",
-            "docs/screenshots.json",
-            "src/Filament/Pages/DeploymentConnectionPage.php",
-            "tests/Feature/Filament/DeploymentConnectionPageTest.php"
-        ]
-    },
     "whyItMatters": {
         "developers": {
             "text": "Provider adapters, OAuth state Actions, and typed publication data keep repository-specific behaviour behind a common contract.",
             "evidence": [
                 "src/Contracts/GitProviderContract.php",
-                "src/Actions/OAuth/ValidateOAuthStateAction.php",
+                "src/Actions/OAuth/ConsumeOAuthStateAction.php",
                 "src/Data/ComposerPublicationOperationData.php",
                 "tests/Unit/Services/GitProviderFactoryTest.php"
-            ]
-        },
-        "teams": {
-            "text": "Extension changes can follow a reviewed pull request, merge, or direct commit policy without requiring an operator to use the server shell.",
-            "evidence": [
-                "docs/admin-guide.md",
-                "src/Enums/InstallPolicy.php",
-                "src/Actions/AuthorizeComposerPublicationAction.php",
-                "tests/Feature/GitOps/PublishComposerRequirementActionTest.php"
             ]
         }
     }

@@ -83,6 +83,7 @@ final class GitLabCallbackController
             repoName: $connectionData->repoName,
             accessToken: $accessToken,
             refreshToken: is_string($refreshToken) ? $refreshToken : null,
+            defaultBranch: $connectionData->defaultBranch,
             installPolicy: $connectionData->installPolicy,
             expiresIn: is_numeric($expiresIn) ? (int) $expiresIn : null,
         );

@@ -8,6 +8,7 @@ use Capell\Deployments\Actions\RefreshProviderTokenAction;
 use Capell\Deployments\Contracts\GitProviderContract;
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchMovedException;
 use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Http\Client\PendingRequest;
@@ -17,7 +18,7 @@ use Override;
 
 final class BitbucketProvider extends AbstractGitProvider implements GitProviderContract
 {
-    public function getFile(DeploymentConnection $conn, string $path): RepoFile
+    public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile
     {
         $content = $this->client($conn)
             ->retry(2, 200, throw: false)
@@ -25,7 +26,7 @@ final class BitbucketProvider extends AbstractGitProvider implements GitProvider
                 '/repositories/%s/%s/src/%s/%s',
                 $conn->repo_owner,
                 $conn->repo_name,
-                $conn->default_branch,
+                $ref ?? $conn->default_branch,
                 $path,
             ))
             ->throw()
@@ -65,6 +66,7 @@ final class BitbucketProvider extends AbstractGitProvider implements GitProvider
         string $branch,
         string $commitMessage,
         array $files,
+        ?string $expectedHeadSha = null,
     ): string {
         $owner = $conn->repo_owner;
         $repo = $conn->repo_name;
@@ -74,11 +76,24 @@ final class BitbucketProvider extends AbstractGitProvider implements GitProvider
             ->attach('message', $commitMessage)
             ->attach('branch', $branch);
 
+        if ($expectedHeadSha !== null) {
+            // Bitbucket answers 409 when the branch head is no longer this parent.
+            $request = $request->attach('parents', $expectedHeadSha);
+        }
+
         foreach ($files as $repoFile) {
             $request = $request->attach($repoFile->path, $repoFile->content);
         }
 
-        $request->post(sprintf('/repositories/%s/%s/src', $owner, $repo))->throw();
+        try {
+            $request->post(sprintf('/repositories/%s/%s/src', $owner, $repo))->throw();
+        } catch (RequestException $requestException) {
+            if ($expectedHeadSha !== null && $requestException->response->status() === 409) {
+                throw DeploymentBranchMovedException::forBranch($branch, $requestException);
+            }
+
+            throw $requestException;
+        }
 
         $branchData = $this->client($conn)
             ->retry(2, 200, throw: false)
@@ -131,13 +146,18 @@ final class BitbucketProvider extends AbstractGitProvider implements GitProvider
             ->json();
         $response = $this->responseMap($response);
 
-        $pullRequests = $this->responseList($response['values'] ?? []);
+        // Only pull requests from this repository's own branch: a fork can use
+        // the same branch name.
+        $repository = mb_strtolower(sprintf('%s/%s', $conn->repo_owner, $conn->repo_name));
+        $pullRequests = array_values(array_filter(
+            $this->responseList($response['values'] ?? []),
+            static fn (array $pullRequest): bool => ! is_string($fullName = data_get($pullRequest, 'source.repository.full_name'))
+                || mb_strtolower($fullName) === $repository,
+        ));
 
-        if (! isset($pullRequests[0])) {
-            return null;
-        }
+        $preferred = $this->preferDefaultBase($pullRequests, 'destination.branch.name', $conn->default_branch);
 
-        return $this->pullRequestDataFromResponse($pullRequests[0]);
+        return $preferred === null ? null : $this->pullRequestDataFromResponse($preferred);
     }
 
     public function enableAutoMerge(DeploymentConnection $conn, int|string $pullRequestId): void
@@ -198,7 +218,7 @@ final class BitbucketProvider extends AbstractGitProvider implements GitProvider
 
         return $this->http
             ->baseUrl('https://api.bitbucket.org/2.0')
-            ->withToken($conn->access_token_encrypted)
+            ->withToken($conn->usableAccessToken())
             ->retry(2, 200, throw: false)
             ->timeout($this->httpTimeout())
             ->connectTimeout(5);

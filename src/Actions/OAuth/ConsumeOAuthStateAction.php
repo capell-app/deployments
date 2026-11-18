@@ -29,6 +29,11 @@ final class ConsumeOAuthStateAction
             return null;
         }
 
+        $expiresAt = $payload['expires_at'] ?? null;
+        if (! is_int($expiresAt) || $expiresAt < now()->getTimestamp()) {
+            return null;
+        }
+
         $expectedState = $payload['state'] ?? null;
         if (! is_string($expectedState) || $expectedState === '' || ! hash_equals($expectedState, $state)) {
             return null;
@@ -44,11 +49,14 @@ final class ConsumeOAuthStateAction
         $installPolicy = (is_string($installPolicyValue) ? InstallPolicy::tryFrom($installPolicyValue) : null)
             ?? InstallPolicy::PullRequestAutoMerge;
 
+        $defaultBranch = $payload['default_branch'] ?? null;
+
         return new OAuthConnectionData(
             provider: $provider,
             repoOwner: trim($repoOwner),
             repoName: trim($repoName),
             installPolicy: $installPolicy,
+            defaultBranch: is_string($defaultBranch) && trim($defaultBranch) !== '' ? trim($defaultBranch) : 'main',
         );
     }
 

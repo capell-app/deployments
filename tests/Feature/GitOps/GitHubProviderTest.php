@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchMovedException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Services\GitProvider\GitHubProvider;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
 it('reads a file from the repo', function (): void {
@@ -198,4 +200,63 @@ it('commits files to an existing GitHub branch using git objects', function (): 
         && $request['base_tree'] === 'tree-sha'
         && $request['tree'][0]['sha'] === 'blob-one'
         && $request['tree'][1]['sha'] === 'blob-two');
+});
+
+it('builds on the expected head and refuses a GitHub branch that moved past it', function (): void {
+    $conn = DeploymentConnection::factory()->github()->create(['repo_owner' => 'acme', 'repo_name' => 'app']);
+
+    Http::fake([
+        'api.github.com/repos/acme/app/git/commits/read-sha' => Http::response(['sha' => 'read-sha', 'tree' => ['sha' => 'read-tree-sha']]),
+        'api.github.com/repos/acme/app/git/blobs' => Http::response(['sha' => 'blob-one']),
+        'api.github.com/repos/acme/app/git/trees' => Http::response(['sha' => 'new-tree-sha']),
+        'api.github.com/repos/acme/app/git/commits' => Http::response(['sha' => 'new-commit-sha']),
+        'api.github.com/repos/acme/app/git/refs/heads/main' => Http::response(['message' => 'Update is not a fast forward'], 422),
+    ]);
+
+    expect(fn (): string => resolve(GitHubProvider::class)->commitFiles($conn, 'main', 'Install package', [
+        new RepoFile('composer.json', '{"require":{}}'),
+    ], 'read-sha'))->toThrow(DeploymentBranchMovedException::class);
+
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://api.github.com/repos/acme/app/git/trees'
+        && $request['base_tree'] === 'read-tree-sha');
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://api.github.com/repos/acme/app/git/commits'
+        && $request['parents'] === ['read-sha']);
+    Http::assertSent(fn ($request): bool => $request->method() === 'PATCH' && $request['force'] === false);
+});
+
+it('reads a GitHub file at the requested ref', function (): void {
+    $conn = DeploymentConnection::factory()->github()->create(['repo_owner' => 'acme', 'repo_name' => 'app']);
+    Http::fake(['api.github.com/repos/acme/app/contents/composer.json*' => Http::response(['content' => base64_encode('{}'), 'sha' => 'blob'])]);
+
+    resolve(GitHubProvider::class)->getFile($conn, 'composer.json', 'read-sha');
+
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), 'contents/composer.json?ref=read-sha'));
+});
+
+it('reports other GitHub ref update refusals as they are', function (): void {
+    $conn = DeploymentConnection::factory()->github()->create(['repo_owner' => 'acme', 'repo_name' => 'app']);
+
+    Http::fake([
+        'api.github.com/repos/acme/app/git/commits/read-sha' => Http::response(['sha' => 'read-sha', 'tree' => ['sha' => 'read-tree-sha']]),
+        'api.github.com/repos/acme/app/git/blobs' => Http::response(['sha' => 'blob-one']),
+        'api.github.com/repos/acme/app/git/trees' => Http::response(['sha' => 'new-tree-sha']),
+        'api.github.com/repos/acme/app/git/commits' => Http::response(['sha' => 'new-commit-sha']),
+        'api.github.com/repos/acme/app/git/refs/heads/main' => Http::response(['message' => 'Reference cannot be updated'], 422),
+    ]);
+
+    expect(fn (): string => resolve(GitHubProvider::class)->commitFiles($conn, 'main', 'Install package', [
+        new RepoFile('composer.json', '{"require":{}}'),
+    ], 'read-sha'))->toThrow(RequestException::class);
+});
+
+it('prefers the open GitHub pull request into the default branch', function (): void {
+    $conn = DeploymentConnection::factory()->github()->create(['repo_owner' => 'acme', 'repo_name' => 'app', 'default_branch' => 'main']);
+    $pullRequest = static fn (int $number, string $base): array => [
+        'number' => $number, 'html_url' => 'https://github.com/acme/app/pull/' . $number, 'state' => 'open', 'merged' => false,
+        'head' => ['ref' => 'capell/x', 'sha' => 'sha-' . $number], 'base' => ['ref' => $base],
+    ];
+    Http::fake(['api.github.com/repos/acme/app/pulls*' => Http::response([$pullRequest(1, 'staging'), $pullRequest(2, 'main')])]);
+
+    expect(resolve(GitHubProvider::class)->findOpenPullRequestForBranch($conn, 'capell/x')?->id)->toBe(2);
+    Http::assertSent(fn ($request): bool => ! str_contains($request->url(), 'base='));
 });

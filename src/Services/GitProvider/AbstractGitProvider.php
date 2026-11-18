@@ -153,6 +153,23 @@ abstract class AbstractGitProvider
     }
 
     /**
+     * The first pull request into the default branch, else the first one.
+     *
+     * @param  list<array<string, mixed>>  $pullRequests
+     * @return array<string, mixed>|null
+     */
+    protected function preferDefaultBase(array $pullRequests, string $baseKey, string $defaultBranch): ?array
+    {
+        foreach ($pullRequests as $pullRequest) {
+            if (data_get($pullRequest, $baseKey) === $defaultBranch) {
+                return $pullRequest;
+            }
+        }
+
+        return $pullRequests[0] ?? null;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     protected function responseList(mixed $response): array

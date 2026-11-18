@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
+use Capell\Deployments\Exceptions\DeploymentConnectionNeedsReconnectException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Illuminate\Support\Facades\DB;
 
@@ -35,4 +36,37 @@ it('exposes the repo coordinate as a string', function (): void {
     ]);
 
     expect($connection->repoCoordinate())->toBe('acme/app');
+});
+
+it('never serialises provider tokens', function (): void {
+    $connection = DeploymentConnection::factory()->github()->create();
+    $connection->forceFill([
+        'access_token_encrypted' => 'secret-access-token',
+        'refresh_token_encrypted' => 'secret-refresh-token',
+    ])->save();
+
+    $serialised = json_encode($connection->fresh(), JSON_THROW_ON_ERROR);
+
+    expect($serialised)->not->toContain('secret-access-token')
+        ->and($serialised)->not->toContain('secret-refresh-token')
+        ->and($serialised)->not->toContain('access_token_encrypted')
+        ->and($connection->fresh()?->toArray())->not->toHaveKey('refresh_token_encrypted');
+});
+
+it('reports a reconnect state and refuses provider calls when stored tokens cannot be decrypted', function (): void {
+    $connection = DeploymentConnection::factory()->github()->create();
+    $connection->forceFill(['access_token_encrypted' => 'readable-token'])->save();
+
+    expect($connection->fresh()?->needsReconnect())->toBeFalse()
+        ->and($connection->fresh()?->usableAccessToken())->toBe('readable-token');
+
+    DB::table('deployment_connections')->where('id', $connection->id)->update([
+        'access_token_encrypted' => 'written-with-a-previous-app-key',
+    ]);
+
+    $broken = $connection->fresh();
+
+    expect($broken?->needsReconnect())->toBeTrue()
+        ->and(fn (): string => (string) $broken?->usableAccessToken())
+        ->toThrow(DeploymentConnectionNeedsReconnectException::class);
 });

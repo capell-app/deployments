@@ -7,23 +7,24 @@ namespace Capell\Deployments\Providers;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
-use Capell\Deployments\Actions\PublishComposerRequirementAction;
+use Capell\Deployments\Actions\ResolveMarketplacePublisherAction;
 use Capell\Deployments\Console\Commands\SeedDeploymentsScreenshotFixtureCommand;
 use Capell\Deployments\Contracts\PublishesComposerChanges;
-use Capell\Deployments\Data\ComposerPublicationOperationData;
-use Capell\Deployments\Data\PublishComposerChangeResultData;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Filament\Widgets\DeploymentConnectionFilamentWidget;
-use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Support\DeploymentPublishHookRegistry;
+use Capell\Deployments\Support\DeploymentsComposerChangePublisher;
+use Capell\Deployments\Support\DeploymentsMarketplaceComposerChangePublisher;
+use Capell\Marketplace\Contracts\MarketplaceComposerChangePublisher;
 use Illuminate\Routing\Router;
-use LogicException;
 use Override;
 use ReflectionProperty;
 use Spatie\LaravelPackageTools\Package;
 
 final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
 {
+    public const string MARKETPLACE_PUBLISHER = 'capell-deployments.marketplace-composer-change-publisher';
+
     public static string $name = 'capell-deployments';
 
     public static string $packageName = 'capell-app/deployments';
@@ -49,25 +50,13 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->singleton(DeploymentPublishHookRegistry::class);
 
-        $this->app->bind(PublishesComposerChanges::class, fn (): object => new class implements PublishesComposerChanges
-        {
-            #[Override]
-            public function publish(ComposerPublicationOperationData $operation): PublishComposerChangeResultData
-            {
-                $connections = DeploymentConnection::query()
-                    ->where('is_active', true)
-                    ->limit(2)
-                    ->get();
-
-                throw_if($connections->count() > 1, LogicException::class, 'Deployments cannot choose a Composer publishing repository because multiple active deployment connections exist. Publish with PublishComposerRequirementAction and an explicit DeploymentConnection.');
-
-                $connection = $connections->firstOrFail();
-
-                return PublishComposerRequirementAction::run($operation, $connection);
-            }
-        });
+        $this->app->bind(PublishesComposerChanges::class, DeploymentsComposerChangePublisher::class);
 
         if (config('capell-deployments.enabled', true) === true) {
+            // Resolved on every lookup: Marketplace sees a publisher only while
+            // exactly one deployment connection is active.
+            $this->app->bind(self::MARKETPLACE_PUBLISHER, static fn (): ?DeploymentsMarketplaceComposerChangePublisher => ResolveMarketplacePublisherAction::run());
+            $this->app->tag([self::MARKETPLACE_PUBLISHER], MarketplaceComposerChangePublisher::TAG);
             CapellAdmin::registerExtensionPage(self::$packageName, DeploymentConnectionPage::class);
             CapellAdmin::registerDashboardFilamentWidget(DeploymentConnectionFilamentWidget::class, DashboardEnum::SystemHealth);
         }

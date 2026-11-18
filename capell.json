@@ -6,7 +6,7 @@
     "kind": "package",
     "capellApiVersion": "^1.0",
     "version": "1.0.0",
-    "description": "Connect GitHub, GitLab or Bitbucket repositories and publish authorised Composer requirement changes through a pull request, merge or direct commit policy. Review connection health and publication history from the admin.",
+    "description": "Writes Marketplace package installs, and some updates, to the package list in your Git repository as a direct commit or a pull request.",
     "product": {
         "group": "Capell Operations",
         "tier": "premium",
@@ -82,14 +82,7 @@
         "View:DeploymentConnectionPage",
         "Manage:DeploymentConnectionPage"
     ],
-    "capabilities": [
-        "deployments",
-        "deployments-admin",
-        "deployments-install-policy",
-        "deployments-publish-history",
-        "deployments-publish-idempotency",
-        "deployments-token-refresh"
-    ],
+    "capabilities": ["deployments", "deployments-admin"],
     "security": {
         "riskTier": "critical",
         "publicSurface": {
@@ -128,7 +121,10 @@
             "requiresTimeouts": true,
             "requiresSecretRedaction": true,
             "clients": [
+                "Capell\\Deployments\\Actions\\DisconnectDeploymentConnectionAction",
+                "Capell\\Deployments\\Actions\\PublishComposerRequirementAction",
                 "Capell\\Deployments\\Actions\\RefreshProviderTokenAction",
+                "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
                 "Capell\\Deployments\\Http\\Controllers\\OAuth\\BitbucketCallbackController",
                 "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitHubCallbackController",
                 "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitLabCallbackController",
@@ -174,38 +170,43 @@
         "privateDocsRequested": true
     },
     "marketplace": {
-        "summary": "Connect a Git repository once, then install or update Capell extensions from admin workflows that publish composer.json changes as reviewed pull requests.",
-        "problem": "Our operators need a controlled way to change extension requirements in the site repository.",
-        "outcome": "Our repository has extension requirement changes published under its selected policy.",
+        "summary": "Your repository keeps up with the packages you install, and nobody has to edit files on the server.",
+        "description": "Marketplace installs are written to the package list in one connected GitHub, GitLab or Bitbucket repository, as a direct commit or a pull request. Your developer registers an OAuth app with your Git host first, and your build still installs the package because only the package list changes.",
+        "problem": "Every time we add a package someone edits files on the server, and our repository falls behind.",
+        "outcome": "Package installs arrive in your repository as a commit or pull request, and the Deployment Repository page lists the last five.",
         "faq": [
             {
-                "question": "Which repository hosts can be connected?",
-                "answer": "The package supports GitHub, GitLab and Bitbucket repositories."
+                "question": "Does Deployments install or update packages on my live site?",
+                "answer": "No. It only writes the package and its version into your repository's package list. Your own build still installs packages and updates the live site."
             },
             {
-                "question": "Is a pull request the only publication option?",
-                "answer": "The selected repository policy can publish through a pull request, merge or direct commit."
+                "question": "Can I connect more than one repository?",
+                "answer": "You can, but publishing needs exactly one. While two or more are connected, Marketplace installs and updates are written to none of them and a warning shows until you disconnect the extras."
             },
             {
-                "question": "Where can operators inspect previous changes?",
-                "answer": "Operators can review publication history on the admin page."
+                "question": "Can changes go in as a pull request instead of straight to the main branch?",
+                "answer": "Yes. When you connect, you choose a direct commit, a pull request you merge yourself or a pull request set to auto-merge once checks pass. Auto-merge works on GitHub and GitLab, while Bitbucket pull requests need manual merging."
+            },
+            {
+                "question": "Does it work with a self-hosted Git server?",
+                "answer": "No. It connects to GitHub, GitLab and Bitbucket only. Your developer first registers an OAuth app with your Git host, and GitHub is asked for its broad repo permission."
             }
         ],
         "screenshots": [
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",
-                "alt": "Illustrated Deployments marketplace card showing Git-backed extension publishing",
-                "caption": "Deployments connects Capell extension installs to reviewed Git repository changes"
+                "alt": "Marketplace card titled Deployments with the repository page in light and dark beside a three-step diagram",
+                "caption": "The card that represents Deployments on its Marketplace listing."
             },
             {
                 "path": "docs/screenshots/deployment-connection-page.png",
-                "alt": "Deployment Repository page showing GitHub, GitLab, and Bitbucket OAuth connect buttons",
-                "caption": "Start the Git provider OAuth flow from the Deployment Repository admin page"
+                "alt": "Deployment Repository page for a connected GitHub repository, with recent publishes listed by package and status",
+                "caption": "Check which package changes reached your repository and whether their checks passed."
             },
             {
                 "path": "docs/screenshots/deployment-connection-page-dark.png",
-                "alt": "Deployment Repository page in dark mode showing Git provider OAuth connect buttons",
-                "caption": "Dark-mode view of the Git provider connection entry point"
+                "alt": "Deployment Repository page in the dark admin theme, listing recent publishes for a GitHub repository",
+                "caption": "The same repository page when the admin is set to dark mode."
             }
         ],
         "categories": ["admin", "operations"]

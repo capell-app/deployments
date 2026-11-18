@@ -9,6 +9,7 @@ use Capell\Deployments\Casts\EncryptedString;
 use Capell\Deployments\Database\Factories\DeploymentConnectionFactory;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
+use Capell\Deployments\Exceptions\DeploymentConnectionNeedsReconnectException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +21,7 @@ use Override;
  * @property string $repo_owner
  * @property string $repo_name
  * @property string $default_branch
- * @property string $access_token_encrypted
+ * @property string|null $access_token_encrypted
  * @property string|null $refresh_token_encrypted
  * @property CarbonImmutable|null $token_expires_at
  * @property InstallPolicy $install_policy
@@ -53,6 +54,47 @@ final class DeploymentConnection extends Model
         'metadata',
         'is_active',
     ];
+
+    /**
+     * Provider tokens never leave the model through toArray(), JSON or logs.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'access_token_encrypted',
+        'refresh_token_encrypted',
+    ];
+
+    /**
+     * True when a token is stored but can no longer be decrypted, for example
+     * after the application key was rotated. The connection must be reconnected.
+     */
+    public function needsReconnect(): bool
+    {
+        foreach (['access_token_encrypted', 'refresh_token_encrypted'] as $column) {
+            $raw = $this->getRawOriginal($column);
+
+            if (is_string($raw) && $raw !== '' && $this->getAttribute($column) === null) {
+                return true;
+            }
+        }
+
+        $access = $this->getRawOriginal('access_token_encrypted');
+
+        return ! is_string($access) || $access === '';
+    }
+
+    /**
+     * @throws DeploymentConnectionNeedsReconnectException
+     */
+    public function usableAccessToken(): string
+    {
+        $token = $this->getAttribute('access_token_encrypted');
+
+        throw_unless(is_string($token) && $token !== '', DeploymentConnectionNeedsReconnectException::class);
+
+        return $token;
+    }
 
     public function repoCoordinate(): string
     {

@@ -4,23 +4,39 @@ declare(strict_types=1);
 
 namespace Capell\Deployments\Actions;
 
+use Capell\Core\Support\Permissions\PermissionTeamContext;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Deployments\Data\ComposerPublicationOperationData;
 use Capell\Deployments\Data\ComposerRequirementData;
 use Capell\Deployments\Models\DeploymentPublicationAuthorization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
+/**
+ * Records the signed-in actor's one-time approval to publish a Composer
+ * requirement. The change lands in the repository every site is deployed
+ * from, so only a global actor holding the deployment permission outside any
+ * site may approve it.
+ */
 final class AuthorizeComposerPublicationAction
 {
     use AsFake;
     use AsObject;
 
+    public const string PERMISSION = 'Manage:DeploymentConnectionPage';
+
     public function handle(string $operationId, ComposerRequirementData $requirement): ComposerPublicationOperationData
     {
         $actor = auth()->user();
-        throw_unless($actor instanceof Authenticatable && $actor->can('Manage:DeploymentConnectionPage'), AuthorizationException::class);
+        throw_unless($actor instanceof Authenticatable && self::mayPublish($actor), AuthorizationException::class);
+        throw_if(
+            DeploymentPublicationAuthorization::query()->where('operation_id', $operationId)->exists(),
+            AuthorizationException::class,
+            'Composer publication operation has already been authorised.',
+        );
 
         $actorIdentifier = $actor->getAuthIdentifier();
         $applicationKey = config('app.key');
@@ -45,5 +61,18 @@ final class AuthorizeComposerPublicationAction
         ]);
 
         return new ComposerPublicationOperationData($operationId, $actorId, $requirement, $proof);
+    }
+
+    private static function mayPublish(Authenticatable $actor): bool
+    {
+        if (! SiteAccess::forActor($actor)->isGlobal()) {
+            return false;
+        }
+
+        return PermissionTeamContext::run(
+            null,
+            fn (): bool => method_exists($actor, 'can') && $actor->can(self::PERMISSION) === true,
+            $actor instanceof Model ? $actor : null,
+        );
     }
 }

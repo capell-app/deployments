@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Deployments\Data\PullRequestData;
 use Capell\Deployments\Data\RepoFile;
+use Capell\Deployments\Exceptions\DeploymentBranchMovedException;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Services\GitProvider\BitbucketProvider;
 use Illuminate\Support\Facades\Http;
@@ -154,4 +155,35 @@ it('commits files to an existing Bitbucket branch', function (): void {
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://api.bitbucket.org/2.0/repositories/acme/app/src'
         && str_contains((string) $request->body(), 'Install package'));
+});
+
+it('asserts the expected parent and refuses a Bitbucket branch that moved past it', function (): void {
+    $conn = DeploymentConnection::factory()->bitbucket()->create(['repo_owner' => 'acme', 'repo_name' => 'app']);
+    Http::fake(['api.bitbucket.org/2.0/repositories/acme/app/src' => Http::response(['error' => ['message' => 'parent is not the branch head']], 409)]);
+
+    expect(fn (): string => resolve(BitbucketProvider::class)->commitFiles($conn, 'main', 'Install package', [
+        new RepoFile('composer.json', '{"require":{}}'),
+    ], 'read-sha'))->toThrow(DeploymentBranchMovedException::class);
+
+    Http::assertSent(fn ($request): bool => str_contains((string) $request->body(), 'name="parents"')
+        && str_contains((string) $request->body(), 'read-sha'));
+});
+
+it('reads a Bitbucket file at the requested ref', function (): void {
+    $conn = DeploymentConnection::factory()->bitbucket()->create(['repo_owner' => 'acme', 'repo_name' => 'app']);
+    Http::fake(['api.bitbucket.org/2.0/repositories/acme/app/src/read-sha/composer.json' => Http::response('{}')]);
+
+    expect(resolve(BitbucketProvider::class)->getFile($conn, 'composer.json', 'read-sha')->content)->toBe('{}');
+});
+
+it('ignores Bitbucket pull requests from a fork with the same branch name', function (): void {
+    $conn = DeploymentConnection::factory()->bitbucket()->create(['repo_owner' => 'acme', 'repo_name' => 'app', 'default_branch' => 'main']);
+    $pullRequest = static fn (int $id, string $repository): array => [
+        'id' => $id, 'state' => 'OPEN', 'links' => ['html' => ['href' => 'https://bitbucket.org/acme/app/pull-requests/' . $id]],
+        'source' => ['branch' => ['name' => 'capell/x'], 'commit' => ['hash' => 'sha-' . $id], 'repository' => ['full_name' => $repository]],
+        'destination' => ['branch' => ['name' => 'main']],
+    ];
+    Http::fake(['*' => Http::response(['values' => [$pullRequest(1, 'someone/app'), $pullRequest(2, 'acme/app')]])]);
+
+    expect(resolve(BitbucketProvider::class)->findOpenPullRequestForBranch($conn, 'capell/x')?->id)->toBe(2);
 });

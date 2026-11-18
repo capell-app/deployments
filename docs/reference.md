@@ -6,10 +6,10 @@ Developer reference for `capell-app/deployments`. Start with the [README](../REA
 
 ## Package Details
 
-Deployments is an **Available**, **Schema-owning** Capell package in the **Capell Operations** product group. It ships as `capell-app/deployments` and extends these surfaces: admin.
+Deployments is an **Available** Capell package in the **Capell Operations** product group. It ships as `capell-app/deployments` and extends these surfaces: admin.
 
 - Status: Available
-- Tier: premium
+- Tier: paid
 - Bundle: operations
 - Composer package: `capell-app/deployments`
 - Namespace: `Capell\Deployments`
@@ -63,20 +63,26 @@ Deployments is an **Available**, **Schema-owning** Capell package in the **Capel
 - `AuthorizeComposerPublicationAction`
 - `CancelDeploymentPublicationAction`
 - `ConnectDeploymentAction`
+- `DisconnectDeploymentConnectionAction`
 - `ConsumeOAuthStateAction`
 - `CreateOAuthStateAction`
-- `ValidateOAuthStateAction`
 - `PrepareComposerRequirementCommitAction`
 - `PublishComposerRequirementAction`
+- `PublishMarketplaceComposerRequirementAction`
 - `RecordDeploymentPublicationAction`
 - `RefreshDeploymentPublicationStatusAction`
 - `RefreshProviderTokenAction`
+- `ResolveComposerPublishingConnectionAction`
+- `ResolveMarketplacePublisherAction`
 - `SeedDeploymentsScreenshotFixtureAction`
+- `UpdateDeploymentConnectionSettingsAction`
 
 ### Data objects
 
 - `ComposerPublicationOperationData`
 - `ComposerRequirementData`
+- `DeploymentConnectionSettingsData`
+- `DeploymentDisconnectResultData`
 - `OAuthConnectionData`
 - `PublishComposerChangeResultData`
 - `PullRequestData`
