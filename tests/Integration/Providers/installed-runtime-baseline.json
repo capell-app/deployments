@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "f901bd875b429a5e5f34871b9026aa398ed9c0ee",
+                "commit": "47b24c5da4c6dc725d48555c99f70bc6717b4b77",
                 "providers": {
-                    "Providers/DeploymentsServiceProvider.php": "fe1809250aca477595e2c711a71025196384f7abf54748bc8af60330baab252a",
+                    "Providers/DeploymentsServiceProvider.php": "ce37fe1240ffbf6f17365103fafce2679571d2a9698ad932c014b3361c121341",
                     "Providers/MigrationMetadataServiceProvider.php": "31279c9b21d546f8a1f6bf52748dcda030b5e4ad3e397a7f1445a26fc18f17f1"
                 },
                 "configure": null
@@ -58,10 +58,19 @@
                             []
                         ],
                         "shared": false
+                    },
+                    "capell-deployments.marketplace-composer-removal-authorizer": {
+                        "concrete": [
+                            "<package>/src/Providers/DeploymentsServiceProvider.php",
+                            "static Capell\\Deployments\\Providers\\DeploymentsServiceProvider():?Capell\\Deployments\\Support\\DeploymentsMarketplaceComposerRemovalAuthorizer source=ca082d74f1f317b2ae64ae89879e55da",
+                            []
+                        ],
+                        "shared": false
                     }
                 },
                 "commands": {
-                    "capell:deployments-screenshot-fixture": "Capell\\Deployments\\Console\\Commands\\SeedDeploymentsScreenshotFixtureCommand"
+                    "capell:deployments-screenshot-fixture": "Capell\\Deployments\\Console\\Commands\\SeedDeploymentsScreenshotFixtureCommand",
+                    "capell:deployments:sync-marketplace-publications": "Capell\\Deployments\\Console\\Commands\\SyncMarketplaceAwaitedPublicationsCommand"
                 },
                 "config-defaults": {
                     "capell-deployments.php": {
@@ -224,7 +233,19 @@
                         }
                     ]
                 ],
+                "schedule": [
+                    [
+                        "'<php>' 'artisan' capell:deployments:sync-marketplace-publications",
+                        "*/5 * * * *",
+                        null,
+                        true,
+                        null
+                    ]
+                ],
                 "tags": {
+                    "capell-marketplace.composer-removal-authorizer": [
+                        "capell-deployments.marketplace-composer-removal-authorizer"
+                    ],
                     "capell.marketplace.composer-change-publisher": [
                         "capell-deployments.marketplace-composer-change-publisher"
                     ]
@@ -278,10 +299,19 @@
                             []
                         ],
                         "shared": false
+                    },
+                    "capell-deployments.marketplace-composer-removal-authorizer": {
+                        "concrete": [
+                            "<package>/src/Providers/DeploymentsServiceProvider.php",
+                            "static Capell\\Deployments\\Providers\\DeploymentsServiceProvider():?Capell\\Deployments\\Support\\DeploymentsMarketplaceComposerRemovalAuthorizer source=ca082d74f1f317b2ae64ae89879e55da",
+                            []
+                        ],
+                        "shared": false
                     }
                 },
                 "commands": {
-                    "capell:deployments-screenshot-fixture": "Capell\\Deployments\\Console\\Commands\\SeedDeploymentsScreenshotFixtureCommand"
+                    "capell:deployments-screenshot-fixture": "Capell\\Deployments\\Console\\Commands\\SeedDeploymentsScreenshotFixtureCommand",
+                    "capell:deployments:sync-marketplace-publications": "Capell\\Deployments\\Console\\Commands\\SyncMarketplaceAwaitedPublicationsCommand"
                 },
                 "config-defaults": {
                     "capell-deployments.php": {
@@ -438,7 +468,19 @@
                         }
                     ]
                 ],
+                "schedule": [
+                    [
+                        "'<php>' 'artisan' capell:deployments:sync-marketplace-publications",
+                        "*/5 * * * *",
+                        null,
+                        true,
+                        null
+                    ]
+                ],
                 "tags": {
+                    "capell-marketplace.composer-removal-authorizer": [
+                        "capell-deployments.marketplace-composer-removal-authorizer"
+                    ],
                     "capell.marketplace.composer-change-publisher": [
                         "capell-deployments.marketplace-composer-change-publisher"
                     ]

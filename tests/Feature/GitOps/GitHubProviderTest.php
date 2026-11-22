@@ -27,9 +27,12 @@ it('reads a file from the repo', function (): void {
 
     $file = resolve(GitHubProvider::class)->getFile($conn, 'composer.json');
 
-    expect($file->content)->toBe('{"name":"acme/app"}');
-    expect($file->sha)->toBe('abc123');
-    expect($file)->toBeInstanceOf(RepoFile::class);
+    expect($file->toArray())->toBe([
+        'path' => 'composer.json',
+        'content' => '{"name":"acme/app"}',
+        'sha' => 'abc123',
+        'lastCommitId' => null,
+    ]);
 });
 
 it('opens a pull request and returns PullRequestData', function (): void {

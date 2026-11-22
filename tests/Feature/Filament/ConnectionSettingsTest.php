@@ -7,15 +7,16 @@ use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Models\DeploymentConnection;
+use Capell\Deployments\Tests\Support\CreatesGlobalActor;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
-uses(CreatesAdminUser::class);
+uses(CreatesAdminUser::class, CreatesGlobalActor::class);
 
 it('saves an existing repository branch and policy without reconnecting', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    $this->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
     $connection = DeploymentConnection::factory()->github()->create();
     $token = $connection->access_token_encrypted;
     Livewire::test(DeploymentConnectionPage::class)
@@ -29,7 +30,7 @@ it('saves an existing repository branch and policy without reconnecting', functi
 
 it('refuses invalid branches and unsupported Bitbucket auto merge without changing settings', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    $this->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
     $connection = DeploymentConnection::factory()->bitbucket()->create(['install_policy' => InstallPolicy::PullRequestManual]);
     Livewire::test(DeploymentConnectionPage::class)
         ->set("connectionSettings.{$connection->id}.default_branch", '../main')

@@ -11,6 +11,7 @@ use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Capell\Deployments\Services\GitProvider\GitHubProvider;
 use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
+use Capell\Deployments\Tests\Support\CreatesGlobalActor;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Queue;
@@ -19,7 +20,7 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-uses(CreatesAdminUser::class);
+uses(CreatesAdminUser::class, CreatesGlobalActor::class);
 
 function deploymentConnectionPageModelKey(Model $model): int
 {
@@ -52,7 +53,7 @@ it('uses clear deployment repository navigation labels', function (): void {
 
 it('builds provider oauth urls from named callback routes', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
 
     config()->set('capell-deployments.oauth.github.client_id', 'github-client-id');
     config()->set('capell-deployments.oauth.gitlab.client_id', 'gitlab-client-id');
@@ -72,7 +73,7 @@ it('builds provider oauth urls from named callback routes', function (): void {
 
 it('requires repository coordinates before building oauth urls', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
 
     config()->set('capell-deployments.oauth.github.client_id', 'github-client-id');
 
@@ -82,7 +83,7 @@ it('requires repository coordinates before building oauth urls', function (): vo
 
 it('disables connect providers until repository and oauth client configuration are present', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
 
     config()->set('capell-deployments.oauth.github.client_id', 'github-client-id');
     config()->set('capell-deployments.oauth.gitlab.client_id');
@@ -122,7 +123,7 @@ it('limits access to users with the deployment connection page permission', func
 
     expect(DeploymentConnectionPage::canAccess())->toBeTrue();
 
-    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
 
     expect(DeploymentConnectionPage::canAccess())->toBeTrue()
         ->and(DeploymentConnectionPage::canManageConnections())->toBeTrue();
@@ -148,11 +149,25 @@ it('hides connection mutation controls from read-only viewers', function (): voi
     expect(DeploymentConnection::query()->whereKey($connection->getKey())->exists())->toBeTrue();
 });
 
+it('keeps a site-scoped manager from managing connections that belong to every site', function (): void {
+    Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
+    $connection = DeploymentConnection::factory()->github()->create(['is_active' => true]);
+    $siteManager = test()->createUserWithPermission('Manage:DeploymentConnectionPage');
+    test()->actingAs($siteManager);
+
+    expect(DeploymentConnectionPage::canManageConnections())->toBeFalse()
+        ->and(DeploymentConnectionPage::canAccess())->toBeFalse()
+        ->and(fn () => (new DeploymentConnectionPage)->disconnect(deploymentConnectionPageModelKey($connection)))->toThrow(HttpException::class)
+        ->and(fn () => (new DeploymentConnectionPage)->saveConnectionSettings(deploymentConnectionPageModelKey($connection)))->toThrow(HttpException::class);
+
+    expect(DeploymentConnection::query()->whereKey($connection->getKey())->where('is_active', true)->exists())->toBeTrue();
+});
+
 it('allows connection managers to disconnect active connections', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
     $connection = DeploymentConnection::factory()->github()->create(['is_active' => true]);
 
-    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
 
     $publication = DeploymentPublication::query()->create([
         'deployment_connection_id' => $connection->id,
@@ -223,7 +238,7 @@ it('allows connection managers to cancel unverified pull request publications', 
         'status_checked_at' => null,
     ]);
 
-    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    $this->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
 
     $page = new DeploymentConnectionPage;
     expect($page->canCancelPublication($publication))->toBeTrue();
@@ -264,7 +279,7 @@ it('queues legacy successes for revalidation and displays them as pending', func
 
 it('keeps terminal and dry-run publications unavailable for cancellation', function (string $status, ?int $evidenceVersion, bool $dryRun): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    $this->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
     $publication = new DeploymentPublication([
         'pull_request_id' => 789,
         'status' => $status,
@@ -283,7 +298,7 @@ it('keeps terminal and dry-run publications unavailable for cancellation', funct
 
 it('carries the chosen branch into the oauth state and refuses an unsafe branch name', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
     config()->set('capell-deployments.oauth.github.client_id', 'github-client-id');
 
     $page = new DeploymentConnectionPage;

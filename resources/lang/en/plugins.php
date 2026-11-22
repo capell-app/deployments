@@ -38,6 +38,10 @@ return [
         'package_column' => 'Package',
         'published_column' => 'Published',
         'needs_reconnect' => 'The saved credentials for this repository can no longer be read, so nothing can be published. Disconnect it and connect the repository again.',
+        'marketplace_publication_failure' => 'The repository checks failed for the change that adds this extension (:reference). Fix the checks or close the change, then start the install again.',
+        'marketplace_publication_timed_out' => 'The repository checks for the change that adds this extension (:reference) never finished. Check the repository, then start the install again.',
+        'marketplace_publication_cancelled' => 'The change that adds this extension (:reference) was closed without being merged. Start the install again to propose it once more.',
+        'marketplace_sync_result' => 'Publications checked for waiting Marketplace installs: :count.',
         'publish_statuses' => [
             'cancelled' => 'Cancelled',
             'dry_run' => 'Requirement-change preview',

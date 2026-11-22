@@ -4,6 +4,10 @@ All notable changes to `capell-app/deployments` will be documented in this file.
 
 ## Unreleased
 
+- Requirement additions and removals now edit `composer.json` as text, so only the requirement line changes. Empty objects such as `require-dev`, non-ASCII text and the file's own indentation are no longer rewritten.
+- Uninstalling a Marketplace extension with Delete package removes its requirement from the deployment repository. Deployments registers a `MarketplaceComposerRemovalAuthorizer` that records the signed-in global actor's approval at queue time and publishes on the queue worker with a use-once, attempt-bound approval, a repository lock and a compare-and-swap commit. It requires `capell-app/marketplace ^1.0.79`.
+- The manifest declares the five-minute `capell:deployments:sync-marketplace-publications` scheduled job.
+
 ### Upgrade note: `GitProviderContract` changed
 
 Custom Git providers must be updated before upgrading, because PHP refuses to load an implementation whose signatures no longer match:

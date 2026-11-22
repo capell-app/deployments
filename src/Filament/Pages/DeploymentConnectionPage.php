@@ -6,6 +6,8 @@ namespace Capell\Deployments\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Capell\Deployments\Actions\CancelDeploymentPublicationAction;
 use Capell\Deployments\Actions\DisconnectDeploymentConnectionAction;
@@ -21,11 +23,12 @@ use Closure;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Override;
@@ -76,28 +79,27 @@ final class DeploymentConnectionPage extends Page
         return Heroicon::OutlinedServerStack;
     }
 
+    /**
+     * Anyone holding the view or manage permission may look at the connections, read-only.
+     */
     #[Override]
     public static function canAccess(): bool
     {
-        if (Gate::allows(self::viewPermission()) || Gate::allows(self::managePermission())) {
-            return true;
-        }
-
-        $user = auth()->user();
-        if ($user?->can(self::viewPermission()) === true) {
-            return true;
-        }
-
-        return $user?->can(self::managePermission()) === true;
+        return self::holdsOutsideAnySite(self::viewPermission()) || self::canManageConnections();
     }
 
+    /**
+     * Connections belong to the repository every site is deployed from, not to one site, so
+     * only a global actor holding the permission outside any site may change or disconnect
+     * them. A site-scoped manager's permission, held for their own sites, never reaches here.
+     */
     public static function canManageConnections(): bool
     {
-        if (Gate::allows(self::managePermission())) {
-            return true;
-        }
+        $actor = auth()->user();
 
-        return auth()->user()?->can(self::managePermission()) === true;
+        return $actor instanceof Authenticatable
+            && SiteAccess::forActor($actor)->isGlobal()
+            && self::holdsOutsideAnySite(self::managePermission());
     }
 
     public function mount(): void
@@ -357,6 +359,21 @@ final class DeploymentConnectionPage extends Page
     public function hasMultipleConnections(): bool
     {
         return count($this->getConnections()) > 1;
+    }
+
+    private static function holdsOutsideAnySite(string $permission): bool
+    {
+        $actor = auth()->user();
+
+        if (! $actor instanceof Authenticatable) {
+            return false;
+        }
+
+        return PermissionTeamContext::run(
+            null,
+            static fn (): bool => method_exists($actor, 'can') && $actor->can($permission) === true,
+            $actor instanceof Model ? $actor : null,
+        );
     }
 
     private static function viewPermission(): string

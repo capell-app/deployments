@@ -28,6 +28,21 @@ final class PublishMarketplaceComposerRequirementAction
 
     public const string OPERATION_PREFIX = 'marketplace-install-attempt:';
 
+    /**
+     * The Marketplace install attempt an operation was authorised for, or null
+     * for a publish that did not come from Marketplace.
+     */
+    public static function attemptIdFrom(string $operationId): ?int
+    {
+        if (! str_starts_with($operationId, self::OPERATION_PREFIX)) {
+            return null;
+        }
+
+        $id = substr($operationId, strlen(self::OPERATION_PREFIX));
+
+        return ctype_digit($id) && (int) $id > 0 ? (int) $id : null;
+    }
+
     public function handle(MarketplaceComposerPublicationRequestData $request): MarketplaceComposerPublicationResultData
     {
         $connection = ResolveComposerPublishingConnectionAction::run();

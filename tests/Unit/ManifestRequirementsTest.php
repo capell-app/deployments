@@ -5,9 +5,11 @@ declare(strict_types=1);
 use Capell\Core\Contracts\Extensions\ExtensionContribution;
 use Capell\Core\Contracts\Extensions\RegistersExtensionFilamentWidget;
 use Capell\Core\Contracts\Extensions\RegistersExtensionRoute;
+use Capell\Core\Contracts\Extensions\RunsScheduledExtensionJob;
 use Capell\Deployments\Manifest\DeploymentsAdminPageContribution;
 use Capell\Deployments\Manifest\DeploymentsDashboardFilamentWidgetContribution;
 use Capell\Deployments\Manifest\DeploymentsRoutesContribution;
+use Capell\Deployments\Manifest\DeploymentsScheduleContribution;
 
 /**
  * @return array<string, mixed>
@@ -77,6 +79,13 @@ it('declares shipped deployments contributions and no longer defers them', funct
             'dashboard' => 'system-health',
             'surface' => 'admin',
         ],
+        [
+            'type' => 'scheduled-job',
+            'class' => DeploymentsScheduleContribution::class,
+            'command' => 'capell:deployments:sync-marketplace-publications',
+            'name' => 'capell-deployments:sync-marketplace-publications',
+            'frequency' => 'everyFiveMinutes',
+        ],
     ])
         ->and($contributionTraceability['deferredContributions'] ?? null)->toBe([])
         ->and(class_implements(DeploymentsAdminPageContribution::class))->toContain(ExtensionContribution::class)
@@ -86,7 +95,9 @@ it('declares shipped deployments contributions and no longer defers them', funct
         ->and(class_implements(DeploymentsDashboardFilamentWidgetContribution::class))->toContain(RegistersExtensionFilamentWidget::class)
         ->and(DeploymentsAdminPageContribution::compatibleCapellApiVersion())->toBe('^1.0')
         ->and(DeploymentsRoutesContribution::compatibleCapellApiVersion())->toBe('^1.0')
-        ->and(DeploymentsDashboardFilamentWidgetContribution::compatibleCapellApiVersion())->toBe('^1.0');
+        ->and(class_implements(DeploymentsScheduleContribution::class))->toContain(RunsScheduledExtensionJob::class)
+        ->and(DeploymentsDashboardFilamentWidgetContribution::compatibleCapellApiVersion())->toBe('^1.0')
+        ->and(DeploymentsScheduleContribution::compatibleCapellApiVersion())->toBe('^1.0');
 });
 
 it('describes authenticated oauth routes and all deployments http clients', function (): void {

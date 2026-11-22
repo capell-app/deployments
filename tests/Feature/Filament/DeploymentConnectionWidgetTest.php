@@ -11,10 +11,6 @@ use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
 
-it('DeploymentConnectionFilamentWidget class exists', function (): void {
-    expect(class_exists(DeploymentConnectionFilamentWidget::class))->toBeTrue();
-});
-
 it('hides deployment connection widget data from users without page access', function (): void {
     $connection = DeploymentConnection::factory()->github()->create(['is_active' => true]);
 

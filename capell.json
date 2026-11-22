@@ -60,6 +60,13 @@
             "widgetClass": "Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget",
             "dashboard": "system-health",
             "surface": "admin"
+        },
+        {
+            "type": "scheduled-job",
+            "class": "Capell\\Deployments\\Manifest\\DeploymentsScheduleContribution",
+            "command": "capell:deployments:sync-marketplace-publications",
+            "name": "capell-deployments:sync-marketplace-publications",
+            "frequency": "everyFiveMinutes"
         }
     ],
     "database": {

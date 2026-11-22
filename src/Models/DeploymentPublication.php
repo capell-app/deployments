@@ -26,6 +26,7 @@ use Override;
  * @property string|null $pull_request_url
  * @property string $status
  * @property int|null $check_evidence_version
+ * @property int|null $marketplace_install_attempt_id
  * @property bool $dry_run
  * @property CarbonImmutable|null $status_checked_at
  * @property CarbonImmutable|null $created_at
@@ -56,6 +57,7 @@ final class DeploymentPublication extends Model
         'dry_run',
         'status_checked_at',
         'check_evidence_version',
+        'marketplace_install_attempt_id',
     ];
 
     public function statusLabel(): string
@@ -66,6 +68,15 @@ final class DeploymentPublication extends Model
     public function hasUnverifiedSuccess(): bool
     {
         return $this->status === 'success' && $this->check_evidence_version !== self::CHECK_EVIDENCE_VERSION;
+    }
+
+    /**
+     * A failed, timed-out or closed publication will never deploy, so the
+     * Marketplace attempt waiting for it can be failed.
+     */
+    public function cannotDeploy(): bool
+    {
+        return ! $this->dry_run && in_array($this->status, ['failure', 'timed_out', 'cancelled'], true);
     }
 
     public function needsEvidenceRefresh(): bool
@@ -83,6 +94,7 @@ final class DeploymentPublication extends Model
             'provider' => GitProviderType::class,
             'dry_run' => 'boolean',
             'check_evidence_version' => 'integer',
+            'marketplace_install_attempt_id' => 'integer',
             'status_checked_at' => 'datetime',
         ];
     }

@@ -40,6 +40,8 @@ final class CancelDeploymentPublicationAction
             'status_checked_at' => now(),
         ])->save();
 
+        ReportDeploymentPublicationToMarketplaceAction::run($publication);
+
         return $publication->refresh();
     }
 }

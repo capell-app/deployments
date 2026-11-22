@@ -145,7 +145,13 @@ final class PublishComposerRequirementAction
                 $provider->enableAutoMerge($connection, $staged['autoMergePullRequestId']);
             }
 
-            RecordDeploymentPublicationAction::run($connection, $requirement, $staged['result'], $status ?? 'pending');
+            RecordDeploymentPublicationAction::run(
+                $connection,
+                $requirement,
+                $staged['result'],
+                $status ?? 'pending',
+                PublishMarketplaceComposerRequirementAction::attemptIdFrom($operation->operationId),
+            );
             $recorded = true;
             event(new DeploymentPublishSucceeded($connection, $requirement, $staged['result'], $status));
             $hooks->runAfterPublish($connection, $requirement, $staged['result'], $status);

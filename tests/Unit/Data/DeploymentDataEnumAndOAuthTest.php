@@ -4,56 +4,10 @@ declare(strict_types=1);
 
 use Capell\Deployments\Actions\OAuth\ConsumeOAuthStateAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
-use Capell\Deployments\Data\ComposerRequirementData;
 use Capell\Deployments\Data\PublishComposerChangeResultData;
-use Capell\Deployments\Data\PullRequestData;
-use Capell\Deployments\Data\RepoFile;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Health\DeploymentsHealthCheck;
-
-it('maps deployment data objects', function (): void {
-    $requirement = new ComposerRequirementData(
-        composerName: 'capell/example-package',
-        versionConstraint: '^1.2',
-        repositoryUrl: 'https://github.com/capell/example-package',
-        label: 'Example Package',
-    );
-    $repoFile = new RepoFile(
-        path: 'composer.json',
-        content: '{"require":{}}',
-        sha: 'abc123',
-    );
-    $pullRequest = new PullRequestData(
-        id: '42',
-        url: 'https://github.com/capell/app/pull/42',
-        state: 'open',
-        headBranch: 'capell-deployments/add-example',
-        baseBranch: 'main',
-        headSha: 'abc123',
-        merged: false,
-    );
-    $result = new PublishComposerChangeResultData(
-        provider: GitProviderType::GitHub,
-        pullRequestUrl: 'https://github.com/capell/app/pull/42',
-        commitSha: 'abc123',
-        pullRequestId: 42,
-    );
-
-    expect($requirement->composerName)->toBe('capell/example-package')
-        ->and($requirement->versionConstraint)->toBe('^1.2')
-        ->and($requirement->repositoryUrl)->toBe('https://github.com/capell/example-package')
-        ->and($repoFile->toArray())->toBe([
-            'path' => 'composer.json',
-            'content' => '{"require":{}}',
-            'sha' => 'abc123',
-            'lastCommitId' => null,
-        ])
-        ->and($pullRequest->headBranch)->toBe('capell-deployments/add-example')
-        ->and($pullRequest->baseBranch)->toBe('main')
-        ->and($result->provider)->toBe(GitProviderType::GitHub)
-        ->and($result->pullRequestId)->toBe(42);
-});
 
 it('creates one-time OAuth states per provider', function (): void {
     $state = CreateOAuthStateAction::run(GitProviderType::GitHub, 'capell', 'app');

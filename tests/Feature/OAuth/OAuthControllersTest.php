@@ -2,14 +2,11 @@
 
 declare(strict_types=1);
 
-use Capell\Deployments\Actions\ConnectDeploymentAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
-use Capell\Deployments\Http\Controllers\OAuth\BitbucketCallbackController;
-use Capell\Deployments\Http\Controllers\OAuth\GitHubCallbackController;
-use Capell\Deployments\Http\Controllers\OAuth\GitLabCallbackController;
 use Capell\Deployments\Models\DeploymentConnection;
+use Capell\Deployments\Tests\Support\CreatesGlobalActor;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
@@ -19,29 +16,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ViewErrorBag;
 use Spatie\Permission\Models\Permission;
 
-uses(CreatesAdminUser::class);
+uses(CreatesAdminUser::class, CreatesGlobalActor::class);
 
 beforeEach(function (): void {
     Permission::findOrCreate('View:DeploymentConnectionPage', 'web');
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
 
-    test()->actingAs(test()->createUserWithPermission('Manage:DeploymentConnectionPage'));
-});
-
-it('ConnectDeploymentAction class exists', function (): void {
-    expect(class_exists(ConnectDeploymentAction::class))->toBeTrue();
-});
-
-it('GitHub callback controller class exists', function (): void {
-    expect(class_exists(GitHubCallbackController::class))->toBeTrue();
-});
-
-it('GitLab callback controller class exists', function (): void {
-    expect(class_exists(GitLabCallbackController::class))->toBeTrue();
-});
-
-it('Bitbucket callback controller class exists', function (): void {
-    expect(class_exists(BitbucketCallbackController::class))->toBeTrue();
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
 });
 
 it('rejects github oauth callbacks without a valid session state', function (): void {

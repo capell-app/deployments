@@ -59,6 +59,8 @@ final class RefreshDeploymentPublicationStatusAction
             'check_evidence_version' => DeploymentPublication::CHECK_EVIDENCE_VERSION,
         ])->save();
 
+        ReportDeploymentPublicationToMarketplaceAction::run($publication);
+
         return $publication->refresh();
     }
 

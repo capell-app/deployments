@@ -5,16 +5,17 @@ declare(strict_types=1);
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
+use Capell\Deployments\Tests\Support\CreatesGlobalActor;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
 
-uses(CreatesAdminUser::class);
+uses(CreatesAdminUser::class, CreatesGlobalActor::class);
 
 beforeEach(function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
-    $this->actingAs($this->createUserWithPermission('Manage:DeploymentConnectionPage'));
+    $this->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
     config([
         'capell-deployments.oauth.github.client_id' => 'client',
         'capell-deployments.oauth.github.client_secret' => 'secret',

@@ -28,6 +28,19 @@ final class AuthorizeComposerPublicationAction
 
     public const string PERMISSION = 'Manage:DeploymentConnectionPage';
 
+    public static function mayPublish(Authenticatable $actor): bool
+    {
+        if (! SiteAccess::forActor($actor)->isGlobal()) {
+            return false;
+        }
+
+        return PermissionTeamContext::run(
+            null,
+            fn (): bool => method_exists($actor, 'can') && $actor->can(self::PERMISSION) === true,
+            $actor instanceof Model ? $actor : null,
+        );
+    }
+
     public function handle(string $operationId, ComposerRequirementData $requirement): ComposerPublicationOperationData
     {
         $actor = auth()->user();
@@ -61,18 +74,5 @@ final class AuthorizeComposerPublicationAction
         ]);
 
         return new ComposerPublicationOperationData($operationId, $actorId, $requirement, $proof);
-    }
-
-    private static function mayPublish(Authenticatable $actor): bool
-    {
-        if (! SiteAccess::forActor($actor)->isGlobal()) {
-            return false;
-        }
-
-        return PermissionTeamContext::run(
-            null,
-            fn (): bool => method_exists($actor, 'can') && $actor->can(self::PERMISSION) === true,
-            $actor instanceof Model ? $actor : null,
-        );
     }
 }
