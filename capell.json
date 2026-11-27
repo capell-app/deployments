@@ -6,6 +6,7 @@
     "kind": "package",
     "capellApiVersion": "^1.0",
     "version": "1.0.0",
+    "launchStatus": "preview",
     "description": "Writes Marketplace package installs, and some updates, to the package list in your Git repository as a direct commit or a pull request.",
     "product": {
         "group": "Capell Operations",
