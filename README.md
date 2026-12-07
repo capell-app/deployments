@@ -12,7 +12,7 @@ The Deployment Repository page lists your last five publishes. Each shows its pa
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/deployments).
 - **Licence:** Check the licence terms on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/deployments).
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.78`, `capell-app/core ^1.0.79`, `capell-app/marketplace ^1.0.79`, `laravel/framework ^12.61.1|^13.12.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.78`, `capell-app/core ^1.0.87`, `capell-app/marketplace ^1.0.79`, `laravel/framework ^12.61.1|^13.12.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
 - **Install:** `composer require capell-app/deployments`.
 
 ## Quick Start
@@ -30,7 +30,7 @@ Provider adapters, OAuth state Actions, and typed publication data keep reposito
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.78`, `capell-app/core ^1.0.79`, `capell-app/marketplace ^1.0.79`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.78`, `capell-app/core ^1.0.87`, `capell-app/marketplace ^1.0.79`.
 - Run migrations before opening package resources or public routes.
 - Review middleware, throttling, signatures, and public-output safety in `routes/oauth.php` before exposing routes.
 - Keep the host Laravel scheduler running so package-registered schedules can execute: `capell:deployments:sync-marketplace-publications (everyFiveMinutes; package registered)`.

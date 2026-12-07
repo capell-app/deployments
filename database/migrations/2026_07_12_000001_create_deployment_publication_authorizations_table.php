@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create(TableName::resolve('deployment_publication_authorizations'), function (Blueprint $table): void {
             $table->id();
-            $table->string('operation_id')->unique();
+            $table->string('operation_id')->unique(TableName::index('deployment_publication_authorizations', 'operation_id', 'unique'));
             $table->string('actor_id')->index();
             $table->string('composer_package');
             $table->string('constraint');

@@ -15,8 +15,26 @@ use Illuminate\Http\Client\RequestException;
 use Override;
 use RuntimeException;
 
-final class GitHubProvider extends AbstractGitProvider implements GitProviderContract
+final class GitHubProvider extends AbstractGitProvider implements GitProviderContract, VerifiesDeploymentRepositoryIdentity
 {
+    #[Override]
+    public function repositoryIdentity(DeploymentConnection $connection): ?string
+    {
+        $response = $this->client($connection)
+            ->withOptions(['allow_redirects' => false])
+            ->retry(1, 0, throw: false)
+            ->timeout(min(3, $this->httpTimeout()))
+            ->connectTimeout(2)
+            ->get('/repos/' . rawurlencode($connection->repo_owner) . '/' . rawurlencode($connection->repo_name));
+        $id = $response->json('id');
+        $coordinate = $response->json('full_name');
+
+        return $response->successful() && is_int($id) && $id > 0
+            && is_string($coordinate) && strcasecmp($coordinate, $connection->repoCoordinate()) === 0
+            ? (string) $id
+            : null;
+    }
+
     public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile
     {
         $response = $this->client($conn)

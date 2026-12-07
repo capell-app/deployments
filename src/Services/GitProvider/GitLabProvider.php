@@ -15,8 +15,26 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Override;
 
-final class GitLabProvider extends AbstractGitProvider implements GitProviderContract
+final class GitLabProvider extends AbstractGitProvider implements GitProviderContract, VerifiesDeploymentRepositoryIdentity
 {
+    #[Override]
+    public function repositoryIdentity(DeploymentConnection $connection): ?string
+    {
+        $response = $this->client($connection)
+            ->withOptions(['allow_redirects' => false])
+            ->retry(1, 0, throw: false)
+            ->timeout(min(3, $this->httpTimeout()))
+            ->connectTimeout(2)
+            ->get('/projects/' . rawurlencode($connection->repoCoordinate()));
+        $id = $response->json('id');
+        $coordinate = $response->json('path_with_namespace');
+
+        return $response->successful() && is_int($id) && $id > 0
+            && is_string($coordinate) && strcasecmp($coordinate, $connection->repoCoordinate()) === 0
+            ? (string) $id
+            : null;
+    }
+
     public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile
     {
         $encodedProject = urlencode($conn->repoCoordinate());

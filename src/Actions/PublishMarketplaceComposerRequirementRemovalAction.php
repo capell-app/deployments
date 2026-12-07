@@ -80,8 +80,10 @@ final class PublishMarketplaceComposerRequirementRemovalAction
     private function consumeApproval(string $operationId, array $names, DeploymentConnection $connection, #[SensitiveParameter] ?string $approvalId): void
     {
         $applicationKey = config('app.key');
+        // Asked of the provider outside the lock: a renamed, transferred or recreated repository answers with another id.
+        $target = AuthorizeComposerRemovalAction::target($connection);
 
-        DB::transaction(function () use ($operationId, $names, $connection, $approvalId, $applicationKey): void {
+        DB::transaction(function () use ($operationId, $names, $approvalId, $applicationKey, $target): void {
             $authorization = DeploymentPublicationAuthorization::query()
                 ->where('operation_id', $operationId)
                 ->lockForUpdate()
@@ -91,13 +93,14 @@ final class PublishMarketplaceComposerRequirementRemovalAction
                 $authorization instanceof DeploymentPublicationAuthorization
                 && is_string($approvalId) && $approvalId !== ''
                 && is_string($applicationKey)
+                && $target !== null
                 && $authorization->consumed_at === null
                 && $authorization->expires_at->isFuture()
                 && $authorization->constraint === AuthorizeComposerRemovalAction::REMOVAL_MARKER
                 && $authorization->composer_package === implode(',', $names)
-                && $authorization->repository_url === AuthorizeComposerRemovalAction::target($connection)
+                && $authorization->repository_url === $target
                 && hash_equals((string) $authorization->authorization_proof, $approvalId)
-                && hash_equals(AuthorizeComposerRemovalAction::proof($operationId, $authorization->actor_id, $names, AuthorizeComposerRemovalAction::target($connection), $applicationKey), $approvalId)
+                && hash_equals(AuthorizeComposerRemovalAction::proof($operationId, $authorization->actor_id, $names, $target, $applicationKey), $approvalId)
                 && $this->actorMayStillPublish($authorization->actor_id),
                 AuthorizationException::class,
                 'Composer removal is missing, consumed, expired, revoked, or does not match its approval.',

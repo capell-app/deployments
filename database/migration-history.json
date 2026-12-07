@@ -6,6 +6,7 @@
         ],
         "sha256": [
             "434b978c787c43140eb5a633c9327b833d5171d4cbacd8957ac2c48ade170e1f",
+            "62df40f1cdf37d115d6d85e0cd195d73593b7ae60cf8f46d6228f4afd142a064",
             "a38bb31d9a89b7998c85a2d8d8222ea88023012c903b58cbd53ceaf94e910734"
         ]
     },
@@ -14,6 +15,7 @@
             "2026_07_12_000001_create_deployment_publication_authorizations_table"
         ],
         "sha256": [
+            "5053864ad7ddaaee1ccdda73259086a97a2300f48aef46de88d732ead71c6dd0",
             "c8ff4f15924b6bb300948369c5a993b1b9648d6a760cc440b25721562bcd6a24",
             "dd388f6381b75b47a980ee16f7c5e76a9bf92bc2c6a568e4927d8872d2ae5dc1",
             "f6e5434c56b280c320f499939c131e8e27ece86115b2d4033f4746acaf466147"

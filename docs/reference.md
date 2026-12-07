@@ -33,6 +33,7 @@ Deployments is an **Available** Capell package in the **Capell Operations** prod
 - `packages/deployments/database/migrations/2026_07_12_000001_create_deployment_publication_authorizations_table.php`
 - `packages/deployments/database/migrations/2026_10_22_000001_add_check_evidence_version_to_deployment_publications.php`
 - `packages/deployments/database/migrations/2026_11_21_000001_add_marketplace_install_attempt_to_deployment_publications.php`
+- `packages/deployments/database/migrations/2026_12_06_000001_shorten_prefixed_deployments_index_names.php`
 
 ### Models
 
@@ -130,7 +131,7 @@ Deployments is an **Available** Capell package in the **Capell Operations** prod
 
 - Required tables: `deployment_connections`, `deployment_publications`, `deployment_publication_authorizations`.
 - Models: `DeploymentConnection`, `DeploymentPublication`, `DeploymentPublicationAuthorization`.
-- Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`, `2026_10_22_000001_add_check_evidence_version_to_deployment_publications.php`, `2026_11_21_000001_add_marketplace_install_attempt_to_deployment_publications.php`.
+- Migration files: `2026_05_10_190845_01_create_deployment_connections_table.php`, `2026_06_07_090000_02_create_deployment_publications_table.php`, `2026_07_12_000001_create_deployment_publication_authorizations_table.php`, `2026_10_22_000001_add_check_evidence_version_to_deployment_publications.php`, `2026_11_21_000001_add_marketplace_install_attempt_to_deployment_publications.php`, `2026_12_06_000001_shorten_prefixed_deployments_index_names.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: migrations declare cascade-on-delete relationships; no timed pruning or retention schedule is declared in `capell.json`.
 

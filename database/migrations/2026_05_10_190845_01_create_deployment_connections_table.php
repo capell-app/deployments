@@ -24,7 +24,7 @@ return new class extends Migration
             $table->json('metadata')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            $table->unique(['provider', 'repo_owner', 'repo_name']);
+            $table->unique(['provider', 'repo_owner', 'repo_name'], TableName::index('deployment_connections', ['provider', 'repo_owner', 'repo_name'], 'unique'));
         });
     }
 

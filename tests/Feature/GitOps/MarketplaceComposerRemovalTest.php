@@ -16,8 +16,11 @@ use Capell\Deployments\Models\DeploymentPublicationAuthorization;
 use Capell\Deployments\Services\GitProvider\GitHubProvider;
 use Capell\Deployments\Support\DeploymentsMarketplaceComposerRemovalAuthorizer;
 use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
+use Capell\Marketplace\Actions\RunPostOperationHealthCheckAction;
 use Capell\Marketplace\Contracts\MarketplaceComposerRunner;
 use Capell\Marketplace\Data\MarketplaceComposerRemovalRequestData;
+use Capell\Marketplace\Data\MarketplaceHealthCheckResultData;
+use Capell\Marketplace\Enums\MarketplaceHealthProbeOutcome;
 use Capell\Marketplace\Jobs\RunMarketplaceUninstallAttemptJob;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Support\MarketplaceComposerChangePublisherRegistry;
@@ -25,6 +28,7 @@ use Capell\Marketplace\Support\MarketplaceExtensionRemovalCoordinator;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Permission;
@@ -48,10 +52,26 @@ beforeEach(function (): void {
     RemovePackageAction::mock()->shouldReceive('handle')->andReturnUsing(fn (string $name): array => [
         'package' => $name, 'status' => 'removed', 'message' => 'removed', 'output' => '', 'cache_cleared' => true,
     ]);
+    // The real health check boots a fresh `artisan` subprocess, which this suite does not ask about; Core's Marketplace tests stub it the same way.
+    app()->instance(RunPostOperationHealthCheckAction::class, new class
+    {
+        public function handle(int $budgetSeconds): MarketplaceHealthCheckResultData
+        {
+            return new MarketplaceHealthCheckResultData(
+                bootProbe: MarketplaceHealthProbeOutcome::Passed,
+                httpProbe: MarketplaceHealthProbeOutcome::Skipped,
+            );
+        }
+    });
     Notification::fake();
     config()->set('capell.release_root_mode', 'mutable');
     // A host that can uninstall extensions itself, which is what queues an uninstall at all.
     config()->set('capell.server_side_tooling', true);
+    // The release-root guards refuse a root reached through a symlink. The attestation sweep runs this suite in a skeleton
+    // copy under the system temporary directory, which macOS reaches through /var; resolve it so the location cannot matter.
+    $releaseRoot = realpath(base_path());
+    throw_unless(is_string($releaseRoot), RuntimeException::class, 'The test application root cannot be resolved.');
+    app()->setBasePath($releaseRoot);
     config()->set('queue.connections.deployments_test_queue', ['driver' => 'null', 'retry_after' => 900]);
     config()->set('capell-marketplace.marketplace.operations_queue_connection', 'deployments_test_queue');
 });
@@ -85,7 +105,7 @@ function queueExtensionUninstall(User $actor): array
         kind: 'plugin',
     ));
 
-    expect($outcome->accepted)->toBeTrue();
+    expect($outcome->accepted)->toBeTrue($outcome->title . ': ' . $outcome->body);
     $job = $queue->pushed(RunMarketplaceUninstallAttemptJob::class)->sole();
     throw_unless($job instanceof RunMarketplaceUninstallAttemptJob, RuntimeException::class);
     auth()->logout();
@@ -219,7 +239,8 @@ it('keeps the removal manual for a site-scoped actor', function (): void {
 
     expect($this->gitProvider->commits)->toBe([])
         ->and(DeploymentPublicationAuthorization::query()->count())->toBe(0)
-        ->and(data_get($attempt->refresh()->deployment, 'fallback'))->toBe('manual_requirement_removal');
+        ->and(data_get($attempt->refresh()->deployment, 'fallback'))->toBe('manual_requirement_removal')
+        ->and($this->gitProvider->repositoryIdentityCalls)->toBe(0);
 });
 
 it('writes nothing when the actor loses the deployment permission before the worker runs', function (): void {
@@ -246,6 +267,35 @@ it('writes nothing when the connected repository changed after the approval', fu
     expect($this->gitProvider->commits)->toBe([])
         ->and(data_get($attempt->refresh()->deployment, 'status'))->toBe('failed');
 });
+
+it('writes nothing when another repository now answers at the approved coordinate', function (): void {
+    DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    [$attempt, $job] = queueExtensionUninstall(removalActor());
+
+    // The approved repository was renamed or transferred away and a different one took its name.
+    $this->gitProvider->remoteRepositoryIdentity = '99';
+    runQueuedUninstall($job);
+
+    expect($this->gitProvider->commits)->toBe([])
+        ->and(DeploymentPublicationAuthorization::query()->sole()->consumed_at)->toBeNull()
+        ->and(data_get($attempt->refresh()->deployment, 'status'))->toBe('failed');
+});
+
+it('leaves the removal manual when the provider cannot confirm the repository id', function (?Throwable $failure): void {
+    DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    $this->gitProvider->remoteRepositoryIdentity = null;
+    $this->gitProvider->repositoryIdentityFailure = $failure;
+
+    [$attempt, $job] = queueExtensionUninstall(removalActor());
+    runQueuedUninstall($job);
+
+    expect($this->gitProvider->commits)->toBe([])
+        ->and(DeploymentPublicationAuthorization::query()->count())->toBe(0)
+        ->and(data_get($attempt->refresh()->deployment, 'fallback'))->not->toBe('published');
+})->with([
+    'no id in the answer' => [null],
+    'provider unreachable' => [new ConnectionException('timed out')],
+]);
 
 it('removes only the named requirements and keeps an emptied require an object', function (): void {
     $file = new RepoFile('composer.json', '{"name":"acme/site","require":{"capell-app/a":"^1.0","capell-app/b":"^1.0"}}', 'sha');

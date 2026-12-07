@@ -16,8 +16,26 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
 use Override;
 
-final class BitbucketProvider extends AbstractGitProvider implements GitProviderContract
+final class BitbucketProvider extends AbstractGitProvider implements GitProviderContract, VerifiesDeploymentRepositoryIdentity
 {
+    #[Override]
+    public function repositoryIdentity(DeploymentConnection $connection): ?string
+    {
+        $response = $this->client($connection)
+            ->withOptions(['allow_redirects' => false])
+            ->retry(1, 0, throw: false)
+            ->timeout(min(3, $this->httpTimeout()))
+            ->connectTimeout(2)
+            ->get('/repositories/' . rawurlencode($connection->repo_owner) . '/' . rawurlencode($connection->repo_name));
+        $id = $response->json('uuid');
+        $coordinate = $response->json('full_name');
+
+        return $response->successful() && is_string($id) && preg_match('/^\{[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\}$/iD', $id) === 1
+            && is_string($coordinate) && strcasecmp($coordinate, $connection->repoCoordinate()) === 0
+            ? (string) $id
+            : null;
+    }
+
     public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile
     {
         $content = $this->client($conn)

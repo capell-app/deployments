@@ -10,14 +10,16 @@ use Capell\Deployments\Data\RepoFile;
 use Capell\Deployments\Exceptions\DeploymentBranchMovedException;
 use Capell\Deployments\Exceptions\DeploymentBranchNotFoundException;
 use Capell\Deployments\Models\DeploymentConnection;
+use Capell\Deployments\Services\GitProvider\VerifiesDeploymentRepositoryIdentity;
 use Closure;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Override;
 use RuntimeException;
+use Throwable;
 
-final class FakeComposerPublisher implements GitProviderContract
+final class FakeComposerPublisher implements GitProviderContract, VerifiesDeploymentRepositoryIdentity
 {
     /** @var list<array{branch: string, from: string}> */
     public array $branches = [];
@@ -33,6 +35,12 @@ final class FakeComposerPublisher implements GitProviderContract
 
     /** @var list<string> */
     public array $deployStatusCommitShas = [];
+
+    public ?string $remoteRepositoryIdentity = '42';
+
+    public ?Throwable $repositoryIdentityFailure = null;
+
+    public int $repositoryIdentityCalls = 0;
 
     public string $deployStatus = 'success';
 
@@ -69,6 +77,18 @@ final class FakeComposerPublisher implements GitProviderContract
 
     /** Runs once, after the first read of composer.json, to interleave another publish. */
     public ?Closure $afterFirstRead = null;
+
+    #[Override]
+    public function repositoryIdentity(DeploymentConnection $connection): ?string
+    {
+        $this->repositoryIdentityCalls++;
+
+        if ($this->repositoryIdentityFailure instanceof Throwable) {
+            throw $this->repositoryIdentityFailure;
+        }
+
+        return $this->remoteRepositoryIdentity;
+    }
 
     #[Override]
     public function getFile(DeploymentConnection $conn, string $path, ?string $ref = null): RepoFile

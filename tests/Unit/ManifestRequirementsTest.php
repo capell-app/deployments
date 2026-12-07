@@ -55,6 +55,7 @@ it('declares shipped deployments contributions and no longer defers them', funct
     expect($manifest['contributes'] ?? [])->toBe([
         [
             'type' => 'admin-page',
+            'label' => 'Deployment Repository',
             'class' => DeploymentsAdminPageContribution::class,
             'pageClass' => 'Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage',
             'labelKey' => 'capell-deployments::plugins.deployment_connection.nav_label',

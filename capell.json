@@ -38,6 +38,7 @@
     "contributes": [
         {
             "type": "admin-page",
+            "label": "Deployment Repository",
             "class": "Capell\\Deployments\\Manifest\\DeploymentsAdminPageContribution",
             "pageClass": "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
             "labelKey": "capell-deployments::plugins.deployment_connection.nav_label",
@@ -70,6 +71,9 @@
             "frequency": "everyFiveMinutes"
         }
     ],
+    "uninstall": {
+        "dataBehaviour": "keeps"
+    },
     "database": {
         "migrations": true,
         "settings": false,
@@ -129,6 +133,7 @@
             "requiresTimeouts": true,
             "requiresSecretRedaction": true,
             "clients": [
+                "Capell\\Deployments\\Actions\\AuthorizeComposerRemovalAction",
                 "Capell\\Deployments\\Actions\\DisconnectDeploymentConnectionAction",
                 "Capell\\Deployments\\Actions\\PublishComposerRequirementAction",
                 "Capell\\Deployments\\Actions\\RefreshProviderTokenAction",
