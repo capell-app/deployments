@@ -39,10 +39,12 @@ beforeEach(function (): void {
     $user = User::factory()->create();
     $user->givePermissionTo('Manage:DeploymentConnectionPage');
     $user->assignRole('super_admin');
+
     test()->actingAs($user);
 
     $this->gitProvider = new FakeComposerPublisher;
     $this->gitProvider->deployStatus = 'pending';
+
     app()->instance(GitHubProvider::class, $this->gitProvider);
     $this->connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
 
@@ -110,6 +112,7 @@ it('fails the waiting install from the schedule when the publication checks neve
     expect(Artisan::call('capell:deployments:sync-marketplace-publications'))->toBe(0);
 
     expect(awaitedPublicationFor($attempt)->status)->toBe('timed_out');
+
     $attempt->refresh();
     expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Failed)
         ->and($attempt->failure_reason)->toContain('never finished');
@@ -122,7 +125,7 @@ it('fails the waiting install when its pull request is closed', function (): voi
 
     $attempt->refresh();
     expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Failed)
-        ->and($attempt->failure_reason)->toContain('closed without being merged');
+        ->and($attempt->failure_reason)->toContain('closed without merging');
 });
 
 it('keeps the install waiting while the publication can still deploy', function (): void {

@@ -10,7 +10,7 @@
     "description": "Writes Marketplace package installs, and some updates, to the package list in your Git repository as a direct commit or a pull request.",
     "product": {
         "group": "Capell Operations",
-        "tier": "premium",
+        "tier": "free",
         "bundle": "operations"
     },
     "namespace": "Capell\\Deployments",
@@ -177,10 +177,10 @@
         }
     ],
     "commercial": {
-        "proposedLicense": "paid",
+        "proposedLicense": "free",
         "requestedCertification": "first-party",
-        "supportPolicy": "priority",
-        "privateDocsRequested": true
+        "supportPolicy": "capell-first-party",
+        "privateDocsRequested": false
     },
     "marketplace": {
         "summary": "Your repository keeps up with the packages you install, and nobody has to edit files on the server.",

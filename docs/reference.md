@@ -9,7 +9,7 @@ Developer reference for `capell-app/deployments`. Start with the [README](../REA
 Deployments is an **Available** Capell package in the **Capell Operations** product group. It ships as `capell-app/deployments` and extends these surfaces: admin.
 
 - Status: Available
-- Tier: paid
+- Tier: free
 - Bundle: operations
 - Composer package: `capell-app/deployments`
 - Namespace: `Capell\Deployments`

@@ -42,6 +42,7 @@
         },
         {
             "id": "deployment-publication-history",
+            "sameCaptureAs": "deployment-connected-repository",
             "title": "Deployment publication history.",
             "package": "deployments",
             "surface": "admin",

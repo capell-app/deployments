@@ -2,7 +2,7 @@
     "name": "capell-app/deployments",
     "description": "Records Marketplace package installs, and some updates, in a GitHub, GitLab or Bitbucket repository as a commit or pull request for Capell.",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
     "autoload": {
         "psr-4": {
             "Capell\\Deployments\\": "src/",
