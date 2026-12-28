@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Tests\Support\CreatesGlobalActor;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
@@ -299,4 +302,14 @@ it('connects the repository on the branch chosen before the oauth round trip', f
         ->assertRedirect(DeploymentConnectionPage::getUrl());
 
     expect(DeploymentConnection::query()->where('repo_name', 'capell-app')->value('default_branch'))->toBe('release/1.x');
+});
+
+it('lets Capell\'s owner finish connecting inside an application\'s own panel, and nobody by a role of the application', function (): void {
+    config(['capell.install.mode' => 'embedded']);
+    $owner = User::factory()->create();
+    resolve(UserAccess::class)->assignGlobally($owner, 'administrator');
+    $owner->forceFill([DeveloperTools::COLUMN => true])->save();
+
+    $this->get(route('capell-deployments.oauth.github', ['code' => 'c', 'state' => 'forged-state']))->assertForbidden();
+    $this->actingAs($owner)->get(route('capell-deployments.oauth.github', ['code' => 'c', 'state' => 'forged-state']))->assertSessionHasErrors();
 });

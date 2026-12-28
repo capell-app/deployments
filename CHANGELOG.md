@@ -4,6 +4,9 @@ All notable changes to `capell-app/deployments` will be documented in this file.
 
 ## Unreleased
 
+- The page that connects a repository is closed while the extension is off.
+- While the extension is off it publishes nothing. Before, the Marketplace could still publish to a repository that was connected earlier, the sync still ran every five minutes, and the sign-in callbacks still answered. On a site that saves its routes with `route:cache` the callbacks follow the extension's state at each request, so turning it on needs no new deployment.
+- Coming back from GitHub, GitLab or Bitbucket after your admin session has ended now takes you to sign in. It used to be an error page on a site without a route named `login`.
 - Requirement additions and removals now edit `composer.json` as text, so only the requirement line changes. Empty objects such as `require-dev`, non-ASCII text and the file's own indentation are no longer rewritten.
 - Uninstalling a Marketplace extension with Delete package removes its requirement from the deployment repository. Deployments registers a `MarketplaceComposerRemovalAuthorizer` that records the signed-in global actor's approval at queue time and publishes on the queue worker with a use-once, attempt-bound approval, a repository lock and a compare-and-swap commit. It requires `capell-app/marketplace ^1.0.79`.
 - The manifest declares the five-minute `capell:deployments:sync-marketplace-publications` scheduled job.

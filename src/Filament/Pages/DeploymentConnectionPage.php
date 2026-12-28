@@ -6,6 +6,7 @@ namespace Capell\Deployments\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
@@ -81,11 +82,13 @@ final class DeploymentConnectionPage extends Page
 
     /**
      * Anyone holding the view or manage permission may look at the connections, read-only.
+     * While deployments are switched off there is nothing to look at.
      */
     #[Override]
     public static function canAccess(): bool
     {
-        return self::holdsOutsideAnySite(self::viewPermission()) || self::canManageConnections();
+        return config('capell-deployments.enabled', true) === true
+            && (self::holdsOutsideAnySite(self::viewPermission()) || self::canManageConnections());
     }
 
     /**
@@ -371,7 +374,7 @@ final class DeploymentConnectionPage extends Page
 
         return PermissionTeamContext::run(
             null,
-            static fn (): bool => method_exists($actor, 'can') && $actor->can($permission) === true,
+            static fn (): bool => CapellAbility::allowsFor($actor, $permission),
             $actor instanceof Model ? $actor : null,
         );
     }

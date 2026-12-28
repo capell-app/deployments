@@ -6,7 +6,9 @@ namespace Capell\Deployments\Providers;
 
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
+use Capell\Core\Support\Packages\RouteGroupIsolation;
 use Capell\Deployments\Actions\ResolveMarketplacePublisherAction;
 use Capell\Deployments\Actions\ResolveMarketplaceRemovalAuthorizerAction;
 use Capell\Deployments\Console\Commands\SeedDeploymentsScreenshotFixtureCommand;
@@ -14,6 +16,7 @@ use Capell\Deployments\Console\Commands\SyncMarketplaceAwaitedPublicationsComman
 use Capell\Deployments\Contracts\PublishesComposerChanges;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Filament\Widgets\DeploymentConnectionFilamentWidget;
+use Capell\Deployments\Http\Middleware\EnsureDeploymentsIsOn;
 use Capell\Deployments\Support\DeploymentPublishHookRegistry;
 use Capell\Deployments\Support\DeploymentsComposerChangePublisher;
 use Capell\Deployments\Support\DeploymentsMarketplaceComposerChangePublisher;
@@ -21,9 +24,10 @@ use Capell\Deployments\Support\DeploymentsMarketplaceComposerRemovalAuthorizer;
 use Capell\Marketplace\Contracts\MarketplaceComposerChangePublisher;
 use Capell\Marketplace\Contracts\MarketplaceComposerRemovalAuthorizer;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Gate;
 use Override;
-use ReflectionProperty;
 use Spatie\LaravelPackageTools\Package;
 
 final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
@@ -42,7 +46,6 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
         $package
             ->name(self::$name)
             ->hasConfigFile()
-            ->hasRoute('oauth')
             ->hasViews(self::$name)
             ->hasTranslations()
             ->hasCommand(SeedDeploymentsScreenshotFixtureCommand::class)
@@ -61,7 +64,22 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(DeploymentPublishHookRegistry::class);
 
         $this->app->bind(PublishesComposerChanges::class, DeploymentsComposerChangePublisher::class);
+    }
 
+    #[Override]
+    public function packageBooted(): void
+    {
+        if (EnsureDeploymentsIsOn::routesAreBeingSaved()) {
+            EnsureDeploymentsIsOn::guard($this->app->make(Router::class), $this->loadRoutes(...));
+        }
+    }
+
+    #[Override]
+    protected function bootInstalledRuntime(): void
+    {
+        $this->registerRoutes();
+
+        // Not in the register phase: while Deployments is off, Marketplace must not publish through a connection it left behind.
         if (config('capell-deployments.enabled', true) === true) {
             // Resolved on every lookup: Marketplace sees a publisher only while
             // exactly one deployment connection is active.
@@ -84,32 +102,20 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
         }
     }
 
-    #[Override]
-    protected function bootPackageRoutes(): self
-    {
-        if (! $this->isPackageInstalled()) {
-            $this->registerRoutes();
-        }
-
-        return $this;
-    }
-
-    #[Override]
-    protected function bootInstalledRuntime(): void
-    {
-        $this->registerRoutes();
-    }
-
     private function registerRoutes(): void
     {
-        $router = $this->app->make(Router::class);
-        $groups = new ReflectionProperty(Router::class, 'groupStack');
-        $previous = $groups->getValue($router);
-        $groups->setValue($router, []);
-        try {
-            $this->loadRoutesFrom(__DIR__ . '/../../routes/oauth.php');
-        } finally {
-            $groups->setValue($router, $previous);
+        // The routes ask the Gate for this permission. In an application's own panel Capell's roles answer it; in Capell's
+        // own admin the role records have answered before this is asked.
+        Gate::define('Manage:DeploymentConnectionPage', static fn (Authenticatable $user): bool => InstallMode::isEmbedded() && DeploymentConnectionPage::canManageConnections());
+
+        // `route:cache` has already been given them by packageBooted(), whether or not the extension is on.
+        if (! EnsureDeploymentsIsOn::routesAreBeingSaved()) {
+            RouteGroupIsolation::run($this->app->make(Router::class), $this->loadRoutes(...));
         }
+    }
+
+    private function loadRoutes(): void
+    {
+        $this->loadRoutesFrom(__DIR__ . '/../../routes/oauth.php');
     }
 }

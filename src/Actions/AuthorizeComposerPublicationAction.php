@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Deployments\Actions;
 
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Deployments\Data\ComposerPublicationOperationData;
@@ -36,7 +37,7 @@ final class AuthorizeComposerPublicationAction
 
         return PermissionTeamContext::run(
             null,
-            fn (): bool => method_exists($actor, 'can') && $actor->can(self::PERMISSION) === true,
+            fn (): bool => CapellAbility::allowsFor($actor, self::PERMISSION),
             $actor instanceof Model ? $actor : null,
         );
     }

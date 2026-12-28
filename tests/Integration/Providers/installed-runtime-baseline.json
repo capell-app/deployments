@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "082cadc4db4d3be9f56d591c57079f7b8f0257ef",
+                "commit": "f685b3a027cfb663e84e287769ac2f0143c9c534",
                 "providers": {
-                    "Providers/DeploymentsServiceProvider.php": "fcb927842b616551f131c65026f31fb203d548ed23e6e6b5d18098eb8d1422b7",
+                    "Providers/DeploymentsServiceProvider.php": "4c8079b507bacb78b860a8da5f476685a6ab9960894fac4981f91121d13b884c",
                     "Providers/MigrationMetadataServiceProvider.php": "31279c9b21d546f8a1f6bf52748dcda030b5e4ad3e397a7f1445a26fc18f17f1"
                 },
                 "configure": null
@@ -123,10 +123,35 @@
                 "dashboard-widgets": {
                     "system_health:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget": "Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget"
                 },
+                "gates": {
+                    "Manage:DeploymentConnectionPage": [
+                        "<package>/src/Providers/DeploymentsServiceProvider.php",
+                        "static Capell\\Deployments\\Providers\\DeploymentsServiceProvider(Illuminate\\Contracts\\Auth\\Authenticatable $user):bool source=4b2b2b3f1c37bb58e1251233f45c8635",
+                        []
+                    ]
+                },
                 "manifest-health": [
                     [
                         "deployments.package-health",
                         "Capell\\Deployments\\Health\\DeploymentsHealthCheck"
+                    ]
+                ],
+                "receipt-emissions": [
+                    [
+                        "admin-page",
+                        "extension-page:capell-app/deployments:Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
+                        "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
+                        "Capell\\Admin\\Support\\CapellAdminManager",
+                        "admin",
+                        "context"
+                    ],
+                    [
+                        "dashboard-widget",
+                        "dashboard-widget:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget",
+                        "Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget",
+                        "Capell\\Admin\\Support\\CapellAdminManager",
+                        "admin",
+                        "context"
                     ]
                 ],
                 "receipts": {
@@ -164,17 +189,19 @@
                             }
                         }
                     },
-                    "Capell\\Admin\\Support\\CapellAdminManager": {
-                        "suppressedExtensionPageNavigation": {
-                            "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage": true
-                        }
-                    },
                     "Capell\\Admin\\Support\\Dashboard\\DashboardFilamentWidgetRegistry": {
                         "items": {
                             "system_health:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget": "Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget"
                         },
                         "regions": {
                             "system_health:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget": "additional"
+                        }
+                    },
+                    "Capell\\Admin\\Support\\Extensions\\ExtensionPageRegistry": {
+                        "pages": {
+                            "capell-app/deployments": [
+                                "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage"
+                            ]
                         }
                     },
                     "Capell\\Core\\Support\\Migration\\MigrationRootRegistry": {
@@ -197,7 +224,12 @@
                         "capell-deployments.oauth.github",
                         "capell/oauth/github/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
+                        [
+                            "web",
+                            "Capell\\Deployments\\Http\\Middleware\\SignOwnerInAtAdmin",
+                            "auth",
+                            "can:Manage:DeploymentConnectionPage"
+                        ],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitHubCallbackController",
                         {
                             "as": "capell-deployments.oauth.github",
@@ -210,7 +242,12 @@
                         "capell-deployments.oauth.gitlab",
                         "capell/oauth/gitlab/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
+                        [
+                            "web",
+                            "Capell\\Deployments\\Http\\Middleware\\SignOwnerInAtAdmin",
+                            "auth",
+                            "can:Manage:DeploymentConnectionPage"
+                        ],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitLabCallbackController",
                         {
                             "as": "capell-deployments.oauth.gitlab",
@@ -223,7 +260,12 @@
                         "capell-deployments.oauth.bitbucket",
                         "capell/oauth/bitbucket/callback",
                         ["GET", "HEAD"],
-                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
+                        [
+                            "web",
+                            "Capell\\Deployments\\Http\\Middleware\\SignOwnerInAtAdmin",
+                            "auth",
+                            "can:Manage:DeploymentConnectionPage"
+                        ],
                         "Capell\\Deployments\\Http\\Controllers\\OAuth\\BitbucketCallbackController",
                         {
                             "as": "capell-deployments.oauth.bitbucket",
@@ -255,20 +297,6 @@
                 }
             },
             "uninstalledSurfaces": {
-                "admin": [
-                    [
-                        "Capell\\Admin\\Data\\AdminSurfaceContributionData",
-                        {
-                            "class": "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
-                            "group": null,
-                            "key": "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
-                            "name": "default",
-                            "position": null,
-                            "tag": null,
-                            "type": "page"
-                        }
-                    ]
-                ],
                 "bindings": {
                     "Capell\\Deployments\\Contracts\\PublishesComposerChanges": {
                         "concrete": [
@@ -291,22 +319,6 @@
                             }
                         ],
                         "shared": true
-                    },
-                    "capell-deployments.marketplace-composer-change-publisher": {
-                        "concrete": [
-                            "<package>/src/Providers/DeploymentsServiceProvider.php",
-                            "static Capell\\Deployments\\Providers\\DeploymentsServiceProvider():?Capell\\Deployments\\Support\\DeploymentsMarketplaceComposerChangePublisher source=c635f32545421b42092e871e201108d6",
-                            []
-                        ],
-                        "shared": false
-                    },
-                    "capell-deployments.marketplace-composer-removal-authorizer": {
-                        "concrete": [
-                            "<package>/src/Providers/DeploymentsServiceProvider.php",
-                            "static Capell\\Deployments\\Providers\\DeploymentsServiceProvider():?Capell\\Deployments\\Support\\DeploymentsMarketplaceComposerRemovalAuthorizer source=ca082d74f1f317b2ae64ae89879e55da",
-                            []
-                        ],
-                        "shared": false
                     }
                 },
                 "commands": {
@@ -361,57 +373,7 @@
                         "Capell\\Deployments\\Providers\\MigrationMetadataServiceProvider"
                     ]
                 },
-                "dashboard-widgets": {
-                    "system_health:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget": "Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget"
-                },
-                "receipts": {
-                    "admin-page": [
-                        [
-                            "admin-page",
-                            "extension-page:capell-app/deployments:Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
-                            "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage"
-                        ]
-                    ],
-                    "dashboard-widget": [
-                        [
-                            "dashboard-widget",
-                            "dashboard-widget:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget",
-                            "Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget"
-                        ]
-                    ]
-                },
                 "registries": {
-                    "Capell\\Admin\\Support\\AdminSurfaceContributionRegistry": {
-                        "contributions": {
-                            "page": {
-                                "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage": [
-                                    "Capell\\Admin\\Data\\AdminSurfaceContributionData",
-                                    {
-                                        "class": "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
-                                        "group": null,
-                                        "key": "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage",
-                                        "name": "default",
-                                        "position": null,
-                                        "tag": null,
-                                        "type": "page"
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    "Capell\\Admin\\Support\\CapellAdminManager": {
-                        "suppressedExtensionPageNavigation": {
-                            "Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage": true
-                        }
-                    },
-                    "Capell\\Admin\\Support\\Dashboard\\DashboardFilamentWidgetRegistry": {
-                        "items": {
-                            "system_health:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget": "Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget"
-                        },
-                        "regions": {
-                            "system_health:Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget": "additional"
-                        }
-                    },
                     "Capell\\Core\\Support\\Migration\\MigrationRootRegistry": {
                         "roots": {
                             "capell-app/deployments": [
@@ -426,64 +388,6 @@
                             ]
                         }
                     }
-                },
-                "routes": [
-                    [
-                        "capell-deployments.oauth.github",
-                        "capell/oauth/github/callback",
-                        ["GET", "HEAD"],
-                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
-                        "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitHubCallbackController",
-                        {
-                            "as": "capell-deployments.oauth.github",
-                            "domain": null,
-                            "prefix": "capell/oauth",
-                            "where": []
-                        }
-                    ],
-                    [
-                        "capell-deployments.oauth.gitlab",
-                        "capell/oauth/gitlab/callback",
-                        ["GET", "HEAD"],
-                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
-                        "Capell\\Deployments\\Http\\Controllers\\OAuth\\GitLabCallbackController",
-                        {
-                            "as": "capell-deployments.oauth.gitlab",
-                            "domain": null,
-                            "prefix": "capell/oauth",
-                            "where": []
-                        }
-                    ],
-                    [
-                        "capell-deployments.oauth.bitbucket",
-                        "capell/oauth/bitbucket/callback",
-                        ["GET", "HEAD"],
-                        ["web", "auth", "can:Manage:DeploymentConnectionPage"],
-                        "Capell\\Deployments\\Http\\Controllers\\OAuth\\BitbucketCallbackController",
-                        {
-                            "as": "capell-deployments.oauth.bitbucket",
-                            "domain": null,
-                            "prefix": "capell/oauth",
-                            "where": []
-                        }
-                    ]
-                ],
-                "schedule": [
-                    [
-                        "'<php>' 'artisan' capell:deployments:sync-marketplace-publications",
-                        "*/5 * * * *",
-                        null,
-                        true,
-                        null
-                    ]
-                ],
-                "tags": {
-                    "capell-marketplace.composer-removal-authorizer": [
-                        "capell-deployments.marketplace-composer-removal-authorizer"
-                    ],
-                    "capell.marketplace.composer-change-publisher": [
-                        "capell-deployments.marketplace-composer-change-publisher"
-                    ]
                 },
                 "views": {
                     "capell-deployments": ["<package>/resources/views"]

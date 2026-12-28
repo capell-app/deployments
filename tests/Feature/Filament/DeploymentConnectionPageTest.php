@@ -336,3 +336,14 @@ it('does not warn about a disconnected repository, because the publisher counts 
 
     expect((new DeploymentConnectionPage)->hasMultipleConnections())->toBeFalse();
 });
+
+it('is neither listed nor opened while deployments are switched off', function (): void {
+    Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
+    test()->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
+    expect(DeploymentConnectionPage::canAccess())->toBeTrue();
+
+    config()->set('capell-deployments.enabled', false);
+
+    expect(DeploymentConnectionPage::canAccess())->toBeFalse();
+    Livewire::test(DeploymentConnectionPage::class)->assertForbidden();
+});
