@@ -350,7 +350,7 @@ it('dry runs direct composer requirement publishes without committing to the def
         ->and($provider->commits)->toBeEmpty();
 });
 
-it('publishes composer requirements through pull requests and enables automerge when configured', function (): void {
+it('publishes composer requirements through pull requests and leaves merging to a person', function (): void {
     $provider = new FakeComposerPublisher;
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create([
@@ -375,7 +375,7 @@ it('publishes composer requirements through pull requests and enables automerge 
         ->and($provider->commits)->toHaveCount(1)
         ->and($provider->commits[0]['branch'])->toBe(PublishComposerRequirementAction::branchNameFor(new ComposerRequirementData('capell/pr-extension', '^3.0')))
         ->and($provider->deployStatusCommitShas)->toBe(['commit-sha'])
-        ->and($provider->autoMergedPullRequestIds)->toBe([123]);
+        ->and($provider->autoMergedPullRequestIds)->toBeEmpty();
 });
 
 it('does not create a branch when branch lookup fails for reasons other than missing branch', function (): void {
@@ -400,7 +400,7 @@ it('does not create a branch when branch lookup fails for reasons other than mis
         ->and($provider->commits)->toBeEmpty();
 });
 
-it('leaves auto merge disabled when pull request health gates are not passing', function (string $status): void {
+it('records the checks of the pull request as they are', function (string $status): void {
     $provider = new FakeComposerPublisher;
     $provider->deployStatus = $status;
 
@@ -460,7 +460,7 @@ it('reuses an open composer requirement pull request for the same package branch
         ->and($provider->branches)->toBeEmpty()
         ->and($provider->commits)->toBeEmpty()
         ->and($provider->deployStatusCommitShas)->toBe(['existing-sha'])
-        ->and($provider->autoMergedPullRequestIds)->toBe([456]);
+        ->and($provider->autoMergedPullRequestIds)->toBeEmpty();
 });
 
 it('cancels an unverified pull-request publication through the provider', function (string $status): void {
@@ -583,6 +583,7 @@ it('reports a requirement preview rather than compatibility for a valid but conf
 it('hands a partly published operation back for a retry that completes it', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->openPullRequestFailures = 1;
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
     $requirement = new ComposerRequirementData('capell/partial-extension', '^1.0');
@@ -637,6 +638,7 @@ it('refuses a second publish to the same repository while one is running', funct
 it('refuses an interleaved publish to the same repository and keeps both requirements', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->keepsCommittedComposer = true;
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
     $first = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/first-extension', '^1.0'));
@@ -704,6 +706,7 @@ it('does not add an empty commit when the requirement is already on the default 
 it('keeps a requirement that lands after the lock expired mid-publish', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->keepsCommittedComposer = true;
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::DirectCommit]);
     $slow = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/slow-extension', '^1.0'));
@@ -798,6 +801,7 @@ it('records the open pull request without a commit when it already holds the req
 it('records the default branch without a pull request when it already holds the requirement', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->composerContent = '{"require":{"php":"^8.3","capell/merged-extension":"^1.0"}}';
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
     $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/merged-extension', '^1.0'));
@@ -948,6 +952,7 @@ it('does not reuse a pre-upgrade pull request for another vendor with the same s
 it('still publishes a changed constraint for a package already on the default branch', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->composerContent = '{"require":{"php":"^8.3","capell/upgraded-extension":"^1.0"}}';
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
     $requirement = new ComposerRequirementData('capell/upgraded-extension', '^2.0');
@@ -976,6 +981,7 @@ it('publishes Composer names whose slugs collide on separate branches', function
 it('explains a branch protection refusal', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->createBranchRefusalStatus = 403;
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
     $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/protected-extension', '^1.0'));
@@ -988,6 +994,7 @@ it('reports a 403 that does not name branch protection as it is', function (): v
     $provider = new FakeComposerPublisher;
     $provider->createBranchRefusalStatus = 403;
     $provider->createBranchRefusalBody = '{"message":"You have exceeded a secondary rate limit."}';
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
     $operation = AuthorizeComposerPublicationAction::run((string) Str::uuid(), new ComposerRequirementData('capell/limited-extension', '^1.0'));

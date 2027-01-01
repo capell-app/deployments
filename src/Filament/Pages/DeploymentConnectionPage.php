@@ -17,6 +17,7 @@ use Capell\Deployments\Actions\UpdateDeploymentConnectionSettingsAction;
 use Capell\Deployments\Data\DeploymentConnectionSettingsData;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
+use Capell\Deployments\Exceptions\DeploymentConnectionNeedsReconnectException;
 use Capell\Deployments\Jobs\RefreshDeploymentPublicationStatusJob;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
@@ -44,7 +45,7 @@ final class DeploymentConnectionPage extends Page
 
     public string $defaultBranch = 'main';
 
-    public string $installPolicy = 'pr_auto_merge';
+    public string $installPolicy = 'pr_manual_review';
 
     /** @var array<int, array{default_branch: string, install_policy: string}> */
     public array $connectionSettings = [];
@@ -128,13 +129,15 @@ final class DeploymentConnectionPage extends Page
         throw_unless($policy instanceof InstallPolicy, HttpException::class, 422);
         try {
             UpdateDeploymentConnectionSettingsAction::run($connection, new DeploymentConnectionSettingsData($branch, $policy));
-        } catch (ValidationException $exception) {
+        } catch (ValidationException $validationException) {
             $errors = [];
-            foreach ($exception->errors() as $field => $messages) {
+            foreach ($validationException->errors() as $field => $messages) {
                 $errors["connectionSettings.{$connectionId}.{$field}"] = $messages;
             }
+
             throw ValidationException::withMessages($errors);
         }
+
         $this->connections = null;
         Notification::make()->title(__('capell-deployments::plugins.deployment_connection.settings_saved'))->success()->send();
     }
@@ -284,7 +287,7 @@ final class DeploymentConnectionPage extends Page
      */
     public function getInstallPolicyOptions(): array
     {
-        return collect(InstallPolicy::cases())
+        return collect(InstallPolicy::offered())
             ->mapWithKeys(static fn (InstallPolicy $installPolicy): array => [
                 $installPolicy->value => $installPolicy->getLabel(),
             ])
@@ -307,6 +310,7 @@ final class DeploymentConnectionPage extends Page
         if (! $connection instanceof DeploymentConnection) {
             return;
         }
+
         try {
             $result = DisconnectDeploymentConnectionAction::run($connection);
         } catch (ConnectionException|RequestException|LockTimeoutException) {
@@ -314,6 +318,7 @@ final class DeploymentConnectionPage extends Page
 
             return;
         }
+
         $this->connections = null;
         $notification = Notification::make()->title(__('capell-deployments::plugins.deployment_connection.disconnected'));
         if ($result->providerRevoked) {
@@ -321,6 +326,7 @@ final class DeploymentConnectionPage extends Page
         } else {
             $notification->warning()->body(__('capell-deployments::plugins.deployment_connection.revoke_manually'));
         }
+
         $notification->send();
     }
 
@@ -342,7 +348,13 @@ final class DeploymentConnectionPage extends Page
             ->whereKey($publicationId)
             ->firstOrFail();
 
-        CancelDeploymentPublicationAction::run($publication, $connection);
+        try {
+            CancelDeploymentPublicationAction::run($publication, $connection);
+        } catch (ConnectionException|RequestException|DeploymentConnectionNeedsReconnectException) {
+            Notification::make()->title(__('capell-deployments::plugins.deployment_connection.cancel_failed'))->danger()->send();
+
+            return;
+        }
 
         Notification::make()
             ->title(__('capell-deployments::plugins.deployment_connection.publish_cancelled'))
@@ -470,6 +482,6 @@ final class DeploymentConnectionPage extends Page
 
     private function selectedInstallPolicy(): InstallPolicy
     {
-        return InstallPolicy::tryFrom($this->installPolicy) ?? InstallPolicy::PullRequestAutoMerge;
+        return InstallPolicy::tryFrom($this->installPolicy) ?? InstallPolicy::PullRequestManual;
     }
 }

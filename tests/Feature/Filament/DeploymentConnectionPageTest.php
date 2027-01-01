@@ -13,7 +13,9 @@ use Capell\Deployments\Services\GitProvider\GitHubProvider;
 use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
 use Capell\Deployments\Tests\Support\CreatesGlobalActor;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
@@ -32,10 +34,6 @@ function deploymentConnectionPageModelKey(Model $model): int
 
     return $key;
 }
-
-it('moves deployment repository connections into the deployments package', function (): void {
-    expect(class_exists(DeploymentConnectionPage::class))->toBeTrue();
-});
 
 it('registers the deployment connection page at its public admin path', function (): void {
     expect(DeploymentConnectionPage::getSlug())->toBe('deployments/deployment-connection');
@@ -100,7 +98,7 @@ it('disables connect providers until repository and oauth client configuration a
 
     expect($providers[0]['url'])->toContain('github.com/login/oauth/authorize')
         ->and($providers[1]['url'])->toBeNull()
-        ->and($providers[1]['disabledReason'])->toBe('GitLab OAuth is not configured.');
+        ->and($providers[1]['disabledReason'])->toContain('GitLab');
 });
 
 it('does not fail when the deployment connections table has not been migrated yet', function (): void {
@@ -324,6 +322,7 @@ it('warns when more than one repository is connected', function (): void {
     expect($page->hasMultipleConnections())->toBeFalse();
 
     foreach (['one', 'two'] as $name) {
+        Http::fake(['api.github.com/repos/capell/' . $name => Http::response(['id' => 1, 'full_name' => 'capell/' . $name])]);
         ConnectDeploymentAction::run(GitProviderType::GitHub, 'capell', $name, 'token-' . $name);
     }
 
@@ -346,4 +345,36 @@ it('is neither listed nor opened while deployments are switched off', function (
 
     expect(DeploymentConnectionPage::canAccess())->toBeFalse();
     Livewire::test(DeploymentConnectionPage::class)->assertForbidden();
+});
+
+it('says so when the Git host does not close the pull request of a cancelled publication', function (): void {
+    Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
+    Http::fake(['api.github.com/*' => Http::response([], 500)]);
+    $connection = DeploymentConnection::factory()->github()->create(['is_active' => true]);
+    $publication = DeploymentPublication::query()->create([
+        'deployment_connection_id' => $connection->id,
+        'provider' => $connection->provider,
+        'repo_owner' => $connection->repo_owner,
+        'repo_name' => $connection->repo_name,
+        'composer_package' => 'capell/cancel-me',
+        'constraint' => '^0.0',
+        'branch_name' => 'capell/add-extension-cancel-me',
+        'commit_sha' => 'commit-sha',
+        'pull_request_id' => 789,
+        'pull_request_url' => 'https://github.test/pull/789',
+        'status' => 'pending',
+        'check_evidence_version' => null,
+        'dry_run' => false,
+        'status_checked_at' => null,
+    ]);
+
+    $this->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
+
+    (new DeploymentConnectionPage)->cancelPublication(
+        deploymentConnectionPageModelKey($connection),
+        deploymentConnectionPageModelKey($publication),
+    );
+
+    Notification::assertNotified(__('capell-deployments::plugins.deployment_connection.cancel_failed'));
+    expect($publication->refresh()->status)->toBe('pending');
 });

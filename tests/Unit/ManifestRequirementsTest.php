@@ -6,10 +6,19 @@ use Capell\Core\Contracts\Extensions\ExtensionContribution;
 use Capell\Core\Contracts\Extensions\RegistersExtensionFilamentWidget;
 use Capell\Core\Contracts\Extensions\RegistersExtensionRoute;
 use Capell\Core\Contracts\Extensions\RunsScheduledExtensionJob;
+use Capell\Deployments\Actions\RefreshProviderTokenAction;
+use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
+use Capell\Deployments\Filament\Widgets\DeploymentConnectionFilamentWidget;
+use Capell\Deployments\Http\Controllers\OAuth\BitbucketCallbackController;
+use Capell\Deployments\Http\Controllers\OAuth\GitHubCallbackController;
+use Capell\Deployments\Http\Controllers\OAuth\GitLabCallbackController;
 use Capell\Deployments\Manifest\DeploymentsAdminPageContribution;
 use Capell\Deployments\Manifest\DeploymentsDashboardFilamentWidgetContribution;
 use Capell\Deployments\Manifest\DeploymentsRoutesContribution;
 use Capell\Deployments\Manifest\DeploymentsScheduleContribution;
+use Capell\Deployments\Services\GitProvider\BitbucketProvider;
+use Capell\Deployments\Services\GitProvider\GitHubProvider;
+use Capell\Deployments\Services\GitProvider\GitLabProvider;
 
 /**
  * @return array<string, mixed>
@@ -57,7 +66,7 @@ it('declares shipped deployments contributions and no longer defers them', funct
             'type' => 'admin-page',
             'label' => 'Deployment Repository',
             'class' => DeploymentsAdminPageContribution::class,
-            'pageClass' => 'Capell\\Deployments\\Filament\\Pages\\DeploymentConnectionPage',
+            'pageClass' => DeploymentConnectionPage::class,
             'labelKey' => 'capell-deployments::plugins.deployment_connection.nav_label',
             'surface' => 'admin',
         ],
@@ -76,7 +85,7 @@ it('declares shipped deployments contributions and no longer defers them', funct
         [
             'type' => 'dashboard-widget',
             'class' => DeploymentsDashboardFilamentWidgetContribution::class,
-            'widgetClass' => 'Capell\\Deployments\\Filament\\Widgets\\DeploymentConnectionFilamentWidget',
+            'widgetClass' => DeploymentConnectionFilamentWidget::class,
             'dashboard' => 'system-health',
             'surface' => 'admin',
         ],
@@ -116,13 +125,13 @@ it('describes authenticated oauth routes and all deployments http clients', func
             'GET /capell/oauth/gitlab/callback (capell-deployments.oauth.gitlab)',
         ])
         ->and($security['externalHttpClients']['clients'] ?? [])->toContain(
-            'Capell\\Deployments\\Actions\\RefreshProviderTokenAction',
-            'Capell\\Deployments\\Http\\Controllers\\OAuth\\BitbucketCallbackController',
-            'Capell\\Deployments\\Http\\Controllers\\OAuth\\GitHubCallbackController',
-            'Capell\\Deployments\\Http\\Controllers\\OAuth\\GitLabCallbackController',
-            'Capell\\Deployments\\Services\\GitProvider\\BitbucketProvider',
-            'Capell\\Deployments\\Services\\GitProvider\\GitHubProvider',
-            'Capell\\Deployments\\Services\\GitProvider\\GitLabProvider',
+            RefreshProviderTokenAction::class,
+            BitbucketCallbackController::class,
+            GitHubCallbackController::class,
+            GitLabCallbackController::class,
+            BitbucketProvider::class,
+            GitHubProvider::class,
+            GitLabProvider::class,
         );
 });
 
@@ -196,8 +205,10 @@ it('keeps marketplace screenshots aligned with committed deployment media', func
     expect($requiredScreenshotPaths)->toBe([
         'docs/screenshots/deployment-connection-page.png',
         'docs/screenshots/deployment-connection-page-dark.png',
+        'docs/screenshots/deployments-close-up.webp',
     ])->and($marketplaceScreenshotPaths)->toBe([
+        'docs/screenshots/deployments-close-up.webp',
         'docs/assets/marketplace/extension-card.jpg',
-        ...$requiredScreenshotPaths,
+        ...array_diff($requiredScreenshotPaths, ['docs/screenshots/deployments-close-up.webp']),
     ]);
 });

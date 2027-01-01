@@ -255,7 +255,7 @@ it('reports other GitHub ref update refusals as they are', function (): void {
 it('prefers the open GitHub pull request into the default branch', function (): void {
     $conn = DeploymentConnection::factory()->github()->create(['repo_owner' => 'acme', 'repo_name' => 'app', 'default_branch' => 'main']);
     $pullRequest = static fn (int $number, string $base): array => [
-        'number' => $number, 'html_url' => 'https://github.com/acme/app/pull/' . $number, 'state' => 'open', 'merged' => false,
+        'number' => $number, 'html_url' => 'https://github.com/acme/app/pull/' . $number, 'state' => 'open', 'merged_at' => null,
         'head' => ['ref' => 'capell/x', 'sha' => 'sha-' . $number], 'base' => ['ref' => $base],
     ];
     Http::fake(['api.github.com/repos/acme/app/pulls*' => Http::response([$pullRequest(1, 'staging'), $pullRequest(2, 'main')])]);

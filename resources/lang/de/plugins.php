@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'deployment_connection' => [
         'actions_column' => 'Aktionen',
+        'cancel_failed' => 'Nicht abgebrochen: Der Git-Anbieter hat den Pull Request nicht geschlossen. Versuchen Sie es erneut oder schließen Sie ihn dort.',
         'cancel_publish' => 'Abbrechen',
         'cancel_publish_confirm' => 'Diesen ausstehenden Pull Request für die Deployment-Veröffentlichung abbrechen?',
         'connect_bitbucket' => 'Bitbucket-Repository verbinden',
@@ -18,7 +19,15 @@ return [
         'disconnected' => 'Deployment-Repository getrennt.',
         'save_settings' => 'Branch und Richtlinie speichern',
         'settings_saved' => 'Repository-Branch und Installationsrichtlinie gespeichert.',
-        'bitbucket_manual_merge' => 'Bitbucket-Pull-Requests müssen manuell gemergt werden. Wählen Sie manuelle Prüfung oder direkten Commit.',
+        'you_merge' => 'Capell öffnet den Pull Request, und ein Mensch mergt ihn. Wählen Sie eine der aufgeführten Richtlinien.',
+        'install_policy_help' => 'Mit einem Pull Request gelangt nichts in :branch, bevor Sie ihn mergen. Capell ändert nur composer.json: Enthält Ihr Repository auch composer.lock, bringen Sie die Datei im Pull Request auf den neuen Stand, bevor Sie mergen.',
+        'install_policy_checks' => 'Capell liest die automatischen Prüfungen Ihres Repositorys. Gibt es keine, bleibt eine Änderung ausstehend und erscheint danach als „:status“, auch wenn Sie sie gemergt haben.',
+        'install_policies' => [
+            'direct_commit' => 'Direkter Commit: Capell schreibt selbst in den Branch',
+            'pr_auto_merge' => 'Pull Request, Sie mergen ihn',
+            'pr_manual_review' => 'Pull Request, Sie mergen ihn',
+        ],
+        'repository_not_found' => ':provider zeigt :repo diesem Konto nicht, daher wurde nichts verbunden. Prüfen Sie Inhaber, Namen und Ihren Zugriff und verbinden Sie dann erneut.',
         'install_policy_label' => 'Installationsrichtlinie',
         'default_branch_label' => 'Standard-Branch',
         'branch_invalid' => 'Geben Sie einen gültigen Branch-Namen ein, zum Beispiel main oder release/1.x.',
@@ -29,7 +38,7 @@ return [
         'oauth_connected' => ':provider wurde erfolgreich verbunden.',
         'oauth_failed' => 'OAuth für :provider ist fehlgeschlagen. Prüfen Sie die Client-Zugangsdaten.',
         'oauth_invalid_state' => 'Die Validierung der OAuth-Sitzung ist fehlgeschlagen. Bitte starten Sie die Verbindung erneut.',
-        'oauth_missing_code' => 'OAuth-Fehler: Der Parameter code fehlt.',
+        'oauth_missing_code' => 'Die Anmeldung endete, bevor das Repository verbunden war. Starten Sie die Verbindung erneut.',
         'provider_not_configured' => 'OAuth für :provider ist nicht konfiguriert.',
         'publish_cancelled' => 'Deployment-Veröffentlichung abgebrochen.',
         'publish_lock_busy' => 'Eine andere Veröffentlichung in dieses Repository läuft noch. Versuchen Sie es erneut, wenn sie abgeschlossen ist.',

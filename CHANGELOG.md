@@ -4,6 +4,13 @@ All notable changes to `capell-app/deployments` will be documented in this file.
 
 ## Unreleased
 
+- Capell opens a pull request by default, and a person merges it. Capell never merges by itself. Connections that were set to merge once the checks pass now wait for you; review their open pull requests. A direct commit is still there to choose.
+- The connection page and each new pull request say that only `composer.json` changes, and that a repository which keeps `composer.lock` needs it updated in the pull request before the merge.
+- A repository is connected only when GitHub, GitLab or Bitbucket confirms its name, so a typing mistake is reported at once.
+- After signing in at the Git host you return to **Deployment Repository**, with a message that says whether the repository is connected.
+- Publishing a package again while its GitHub pull request is open updates that pull request.
+- **Cancel** says so when the Git host does not close the pull request, and the publication stays as it is.
+- The connection page says in words why a connect button cannot be used yet, and what happens to a change in a repository without automatic checks.
 - The page that connects a repository is closed while the extension is off.
 - While the extension is off it publishes nothing. Before, the Marketplace could still publish to a repository that was connected earlier, the sync still ran every five minutes, and the sign-in callbacks still answered. On a site that saves its routes with `route:cache` the callbacks follow the extension's state at each request, so turning it on needs no new deployment.
 - Coming back from GitHub, GitLab or Bitbucket after your admin session has ended now takes you to sign in. It used to be an error page on a site without a route named `login`.

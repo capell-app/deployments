@@ -65,19 +65,12 @@ final class PublishComposerRequirementRemovalAction
         try {
             $staged = $lock->block($this->lockWaitSeconds(), fn (): PublishComposerChangeResultData => $this->stage($provider, $connection, $composerNames));
         } catch (LockTimeoutException $lockTimeoutException) {
-            throw new RuntimeException((string) __('capell-deployments::plugins.deployment_connection.publish_lock_busy'), previous: $lockTimeoutException);
+            throw new RuntimeException((string) __('capell-deployments::plugins.deployment_connection.publish_lock_busy'), $lockTimeoutException->getCode(), previous: $lockTimeoutException);
         }
 
         throw_unless($staged instanceof PublishComposerChangeResultData, RuntimeException::class, 'The repository lock returned no publication.');
-        $result = $staged;
 
-        if ($result->pullRequestId !== null && $result->commitSha !== null
-            && $connection->install_policy === InstallPolicy::PullRequestAutoMerge
-            && $provider->getDeployStatus($connection, $result->commitSha) === 'success') {
-            $provider->enableAutoMerge($connection, $result->pullRequestId);
-        }
-
-        return $result;
+        return $staged;
     }
 
     /**

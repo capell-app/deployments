@@ -8,10 +8,12 @@ use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Capell\Deployments\Services\GitProvider\GitHubProvider;
 use Capell\Deployments\Tests\Fixtures\Autoload\FakeComposerPublisher;
+use Illuminate\Support\Facades\DB;
 
-it('requests auto merge when initially pending checks later pass and only once', function (): void {
+it('leaves an open pull request to a person when its checks pass', function (): void {
     $provider = new FakeComposerPublisher;
     $provider->deployStatus = 'pending';
+
     app()->instance(GitHubProvider::class, $provider);
     $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestAutoMerge]);
     $publication = DeploymentPublication::query()->create([
@@ -33,22 +35,23 @@ it('requests auto merge when initially pending checks later pass and only once',
     RefreshDeploymentPublicationStatusAction::run($publication->refresh(), $connection);
     RefreshDeploymentPublicationStatusAction::run($publication->refresh(), $connection);
 
-    expect($provider->autoMergedPullRequestIds)->toBe([123])
+    expect($provider->autoMergedPullRequestIds)->toBe([])
         ->and($publication->refresh()->status)->toBe('success');
 });
 
-it('does not request auto merge for evidence belonging to a previous PR head', function (): void {
-    $provider = new FakeComposerPublisher;
-    app()->instance(GitHubProvider::class, $provider);
-    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestAutoMerge]);
-    $publication = DeploymentPublication::query()->create([
-        'deployment_connection_id' => $connection->id, 'provider' => $connection->provider,
-        'repo_owner' => $connection->repo_owner, 'repo_name' => $connection->repo_name,
-        'composer_package' => 'capell/example', 'commit_sha' => 'old-head', 'pull_request_id' => 123,
-        'status' => 'pending', 'dry_run' => false,
+it('turns connections that merged by themselves into ones that wait for a person', function (): void {
+    $merging = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestAutoMerge]);
+    $direct = DeploymentConnection::factory()->gitlab()->create(['install_policy' => InstallPolicy::DirectCommit]);
+    $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_12_30_000001_open_pull_requests_by_default_in_deployments.php';
+
+    $migration->up();
+    DB::table('deployment_connections')->insert([
+        'provider' => 'github', 'repo_owner' => 'acme', 'repo_name' => 'new', 'access_token_encrypted' => 'x',
     ]);
-    RefreshDeploymentPublicationStatusAction::run($publication, $connection);
-    expect($provider->autoMergedPullRequestIds)->toBe([]);
+
+    expect($merging->refresh()->install_policy)->toBe(InstallPolicy::PullRequestManual)
+        ->and($direct->refresh()->install_policy)->toBe(InstallPolicy::DirectCommit)
+        ->and(DB::table('deployment_connections')->where('repo_name', 'new')->value('install_policy'))->toBe(InstallPolicy::PullRequestManual->value);
 });
 
 it('refuses to poll or merge a publication from another connection', function (): void {
@@ -57,6 +60,7 @@ it('refuses to poll or merge a publication from another connection', function ()
     $connection = DeploymentConnection::factory()->github()->create();
     $publication = new DeploymentPublication;
     $publication->forceFill(['deployment_connection_id' => $connection->id + 1, 'commit_sha' => 'commit-sha', 'status' => 'pending']);
+
     expect(fn () => RefreshDeploymentPublicationStatusAction::run($publication, $connection))->toThrow(LogicException::class);
     expect($provider->deployStatusCommitShas)->toBe([])->and($provider->autoMergedPullRequestIds)->toBe([]);
 });

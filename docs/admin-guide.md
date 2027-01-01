@@ -46,8 +46,8 @@ This guide is for the people who keep your site's add-on packages up to date: op
 
 1. Go to **Developer > Deployment Repository** before connecting a repository.
 2. Choose the **Install policy** that matches how you want package changes applied.
-3. The selected policy is included when you use one of the provider connection actions; it is not saved separately on the page, so to change it you disconnect and connect the repository again.
-4. The **Default branch** field works the same way: it defaults to `main`, is used as the base and merge target for publishes, and is set only when you connect.
+3. The policy is stored when you connect the repository. To change it later, choose another one on the connection and use **Save branch and policy**.
+4. The **Default branch** field works the same way: it defaults to `main` and is used as the base and merge target for publishes.
 
 ### How to disconnect the repository
 
@@ -64,7 +64,7 @@ This guide is for the people who keep your site's add-on packages up to date: op
 
 ### Choose how changes are applied
 
-- Install policy. Decide how package changes are handled once they are published. Pick the option that fits how cautious you want to be before you connect; the choice is applied when the connection is made. Use **Save branch and policy** on the connection to change it without reconnecting. On Bitbucket, auto-merge is not performed: the pull request is opened and a person merges it. When in doubt, prefer the safer choice and review publishes in **Recent publishes** before relying on them.
+- Install policy. Decide how package changes are handled once they are published. Pick the option that fits how cautious you want to be before you connect; the choice is applied when the connection is made. Use **Save branch and policy** on the connection to change it without reconnecting. With a pull request, Capell opens it and a person merges it; Capell never merges by itself. Capell changes `composer.json` only, so if your repository also keeps `composer.lock`, bring it up to date in the pull request before you merge. A repository without automatic checks shows a change as pending, then as **Checks never finished**, also when you have merged it. When in doubt, prefer the safer choice and review publishes in **Recent publishes** before relying on them.
 
 ### Watch, then decide
 

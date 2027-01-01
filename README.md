@@ -6,7 +6,7 @@ Install a package from the Marketplace and the change turns up in your Git repos
 
 Your developer first registers an OAuth app with your Git host, and an admin can then give Capell write access to the repository. The installing admin needs access to every site and the Deployment Repository permission. Your own build still installs packages and updates the live site, which Deployments does not do. Connect only one repository, because a second turns automatic publishing off and shows a warning. GitHub is asked for its broad repo permission, and self-hosted Git isn't supported.
 
-Only the Marketplace install and update screens start a change. It writes the package and its version into your repository's package list, the file naming what your site needs. Every new install is written. An update is written only when the package comes with a repository address. When you connect, you pick a direct commit or a pull request. For GitHub and GitLab, auto-merge asks to merge once checks pass. Bitbucket pull requests need manual merging.
+Only the Marketplace install and update screens start a change. It writes the package and its version into your repository's package list, the file naming what your site needs. Every new install is written. An update is written only when the package comes with a repository address. When you connect, you pick a pull request or a direct commit. A pull request waits until a person merges it. Your developer keeps the lock file up to date.
 
 The Deployment Repository page lists your last five publishes. Each shows its package, its check status and either the commit's short code or a link to its pull request.
 
@@ -39,13 +39,14 @@ Provider adapters, OAuth state Actions, and typed publication data keep reposito
 
 ![Deployment connection page with a connected repository and recent publications](docs/screenshots/deployment-connection-page.png)
 
-![Deployment connection page with a repository connected](docs/screenshots/deployment-connected-repository.png)
+![Close-up of the connected repository](docs/screenshots/deployments-close-up.webp)
 
 - Deployment connection page with a connected repository and recent publications (admin).
 - Deployment connection page with a repository connected (admin).
 - Deployment publication history (admin).
 - Deployment connection dashboard widget (admin).
 - Deployment connection page with a connected repository, recent publications, and admin sidebar menu open (admin).
+- Close-up of the connected repository (admin).
 
 ## Install Impact
 

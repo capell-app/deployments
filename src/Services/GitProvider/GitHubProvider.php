@@ -379,7 +379,8 @@ final class GitHubProvider extends AbstractGitProvider implements GitProviderCon
             headBranch: $response['head']['ref'],
             baseBranch: $response['base']['ref'],
             headSha: $response['head']['sha'],
-            merged: (bool) $response['merged'],
+            // GitHub's list of pull requests has only the date of the merge.
+            merged: (bool) ($response['merged'] ?? (($response['merged_at'] ?? null) !== null)),
         );
     }
 }

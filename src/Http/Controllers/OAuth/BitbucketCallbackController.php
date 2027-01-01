@@ -8,11 +8,13 @@ use Capell\Deployments\Actions\ConnectDeploymentAction;
 use Capell\Deployments\Actions\OAuth\ConsumeOAuthStateAction;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
+use Capell\Deployments\Support\ConnectionSignInAnswer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 final class BitbucketCallbackController
 {
@@ -22,12 +24,12 @@ final class BitbucketCallbackController
 
         $connectionData = ConsumeOAuthStateAction::run(GitProviderType::Bitbucket, $request->query('state'));
         if ($connectionData === null) {
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_invalid_state')]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_invalid_state'));
         }
 
         $code = $request->query('code');
         if (! is_string($code) || $code === '') {
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_missing_code')]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_missing_code'));
         }
 
         try {
@@ -49,7 +51,7 @@ final class BitbucketCallbackController
                 'error' => $connectionException->getMessage(),
             ]);
 
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'Bitbucket'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'Bitbucket']));
         }
 
         $accessToken = $tokenResponse['access_token'] ?? null;
@@ -58,7 +60,7 @@ final class BitbucketCallbackController
         if (! is_string($accessToken) || $accessToken === '') {
             Log::warning('capell-deployments: Bitbucket OAuth token exchange failed', $this->redactTokenResponse($tokenResponse));
 
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'Bitbucket'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'Bitbucket']));
         }
 
         try {
@@ -72,27 +74,30 @@ final class BitbucketCallbackController
                 'error' => $connectionException->getMessage(),
             ]);
 
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'Bitbucket'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'Bitbucket']));
         }
 
         $userId = $userResponse['account_id'] ?? null;
         if (! is_string($userId) || $userId === '') {
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'Bitbucket'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'Bitbucket']));
         }
 
-        ConnectDeploymentAction::run(
-            provider: GitProviderType::Bitbucket,
-            repoOwner: $connectionData->repoOwner,
-            repoName: $connectionData->repoName,
-            accessToken: $accessToken,
-            refreshToken: is_string($refreshToken) ? $refreshToken : null,
-            defaultBranch: $connectionData->defaultBranch,
-            installPolicy: $connectionData->installPolicy,
-            expiresIn: is_numeric($expiresIn) ? (int) $expiresIn : null,
-        );
+        try {
+            ConnectDeploymentAction::run(
+                provider: GitProviderType::Bitbucket,
+                repoOwner: $connectionData->repoOwner,
+                repoName: $connectionData->repoName,
+                accessToken: $accessToken,
+                refreshToken: is_string($refreshToken) ? $refreshToken : null,
+                defaultBranch: $connectionData->defaultBranch,
+                installPolicy: $connectionData->installPolicy,
+                expiresIn: is_numeric($expiresIn) ? (int) $expiresIn : null,
+            );
+        } catch (ValidationException $validationException) {
+            return ConnectionSignInAnswer::failed($validationException->getMessage());
+        }
 
-        return redirect()->to(DeploymentConnectionPage::getUrl())
-            ->with('status', __('capell-deployments::plugins.deployment_connection.oauth_connected', ['provider' => 'Bitbucket']));
+        return ConnectionSignInAnswer::connected((string) __('capell-deployments::plugins.deployment_connection.oauth_connected', ['provider' => 'Bitbucket']));
     }
 
     /**

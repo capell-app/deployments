@@ -8,11 +8,13 @@ use Capell\Deployments\Actions\ConnectDeploymentAction;
 use Capell\Deployments\Actions\OAuth\ConsumeOAuthStateAction;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
+use Capell\Deployments\Support\ConnectionSignInAnswer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 final class GitHubCallbackController
 {
@@ -22,12 +24,12 @@ final class GitHubCallbackController
 
         $connectionData = ConsumeOAuthStateAction::run(GitProviderType::GitHub, $request->query('state'));
         if ($connectionData === null) {
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_invalid_state')]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_invalid_state'));
         }
 
         $code = $request->query('code');
         if (! is_string($code) || $code === '') {
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_missing_code')]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_missing_code'));
         }
 
         try {
@@ -45,14 +47,14 @@ final class GitHubCallbackController
                 'error' => $connectionException->getMessage(),
             ]);
 
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'GitHub'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'GitHub']));
         }
 
         $accessToken = $tokenResponse['access_token'] ?? null;
         if (! is_string($accessToken) || $accessToken === '') {
             Log::warning('capell-deployments: GitHub OAuth token exchange failed', $this->redactTokenResponse($tokenResponse));
 
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'GitHub'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_failed', ['provider' => 'GitHub']));
         }
 
         try {
@@ -67,25 +69,28 @@ final class GitHubCallbackController
                 'error' => $connectionException->getMessage(),
             ]);
 
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'GitHub'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'GitHub']));
         }
 
         $userId = $userResponse['id'] ?? null;
         if (! is_int($userId) && ! is_string($userId)) {
-            return back()->withErrors([__('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'GitHub'])]);
+            return ConnectionSignInAnswer::failed((string) __('capell-deployments::plugins.deployment_connection.oauth_user_failed', ['provider' => 'GitHub']));
         }
 
-        ConnectDeploymentAction::run(
-            provider: GitProviderType::GitHub,
-            repoOwner: $connectionData->repoOwner,
-            repoName: $connectionData->repoName,
-            accessToken: $accessToken,
-            defaultBranch: $connectionData->defaultBranch,
-            installPolicy: $connectionData->installPolicy,
-        );
+        try {
+            ConnectDeploymentAction::run(
+                provider: GitProviderType::GitHub,
+                repoOwner: $connectionData->repoOwner,
+                repoName: $connectionData->repoName,
+                accessToken: $accessToken,
+                defaultBranch: $connectionData->defaultBranch,
+                installPolicy: $connectionData->installPolicy,
+            );
+        } catch (ValidationException $validationException) {
+            return ConnectionSignInAnswer::failed($validationException->getMessage());
+        }
 
-        return redirect()->to(DeploymentConnectionPage::getUrl())
-            ->with('status', __('capell-deployments::plugins.deployment_connection.oauth_connected', ['provider' => 'GitHub']));
+        return ConnectionSignInAnswer::connected((string) __('capell-deployments::plugins.deployment_connection.oauth_connected', ['provider' => 'GitHub']));
     }
 
     /**

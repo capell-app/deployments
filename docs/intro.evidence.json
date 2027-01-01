@@ -49,7 +49,7 @@
         ]
     },
     {
-        "claim": "You pick a direct commit or a pull request when you connect; the policy travels in the OAuth state and is stored on the connection.",
+        "claim": "You pick a pull request or a direct commit when you connect; the policy travels in the OAuth state and is stored on the connection.",
         "evidence": [
             "src/Enums/InstallPolicy.php",
             "src/Filament/Pages/DeploymentConnectionPage.php",
@@ -58,15 +58,13 @@
         ]
     },
     {
-        "claim": "GitHub and GitLab auto-merge is requested after successful checks, including later checks polled when the Deployment Repository page queues a refresh. Bitbucket requires manual merging.",
+        "claim": "A pull request waits for a person to merge it: no action asks a provider to merge, and only the two policies offered can be stored. The prepared change is composer.json only.",
         "evidence": [
+            "src/Enums/InstallPolicy.php",
             "src/Actions/PublishComposerRequirementAction.php",
-            "src/Services/GitProvider/GitHubProvider.php",
-            "src/Services/GitProvider/GitLabProvider.php",
-            "src/Services/GitProvider/BitbucketProvider.php",
+            "src/Actions/UpdateDeploymentConnectionSettingsAction.php",
             "src/Actions/RefreshDeploymentPublicationStatusAction.php",
-            "src/Jobs/RefreshDeploymentPublicationStatusJob.php",
-            "tests/Feature/GitOps/RefreshPublicationAutoMergeTest.php"
+            "tests/Feature/GitOps/PersonMergesPullRequestTest.php"
         ]
     },
     {

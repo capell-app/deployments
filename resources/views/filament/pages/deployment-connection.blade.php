@@ -47,8 +47,19 @@
                 </label>
             </div>
 
+            <div class="space-y-1 text-sm text-gray-500 dark:text-gray-400">
+                <p>
+                    {{ __('capell-deployments::plugins.deployment_connection.install_policy_help', ['branch' => $defaultBranch === '' ? 'main' : $defaultBranch]) }}
+                </p>
+                <p>
+                    {{ __('capell-deployments::plugins.deployment_connection.install_policy_checks', ['status' => __('capell-deployments::plugins.deployment_connection.publish_statuses.timed_out')]) }}
+                </p>
+            </div>
+
+            @php($connectProviders = $this->getConnectProviders())
+
             <div class="flex flex-wrap gap-4">
-                @foreach ($this->getConnectProviders() as $connectProvider)
+                @foreach ($connectProviders as $connectProvider)
                     @if ($connectProvider['url'])
                         <a
                             href="{{ $connectProvider['url'] }}"
@@ -68,6 +79,12 @@
                     @endif
                 @endforeach
             </div>
+
+            @foreach (collect($connectProviders)->pluck('disabledReason')->filter()->unique() as $disabledReason)
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                    {{ $disabledReason }}
+                </p>
+            @endforeach
         @endif
 
         @if ($this->hasMultipleConnections())
@@ -159,9 +176,9 @@
                             {{ __('capell-deployments::plugins.deployment_connection.save_settings') }}
                         </button>
                     </form>
-                    @if ($connection->provider === \Capell\Deployments\Enums\GitProviderType::Bitbucket)
-                        <p class="mt-2 text-sm text-warning-700">{{ __('capell-deployments::plugins.deployment_connection.bitbucket_manual_merge') }}</p>
-                    @endif
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                        {{ __('capell-deployments::plugins.deployment_connection.install_policy_help', ['branch' => $connection->default_branch]) }}
+                    </p>
                 @endif
 
                 @php($recentPublications = $this->getRecentPublications($connection))

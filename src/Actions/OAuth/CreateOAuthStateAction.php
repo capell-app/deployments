@@ -22,7 +22,7 @@ final class CreateOAuthStateAction
         GitProviderType $provider,
         ?string $repoOwner = null,
         ?string $repoName = null,
-        InstallPolicy $installPolicy = InstallPolicy::PullRequestAutoMerge,
+        InstallPolicy $installPolicy = InstallPolicy::PullRequestManual,
         ?string $defaultBranch = null,
     ): string {
         $state = Str::random(40);

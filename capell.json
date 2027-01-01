@@ -134,6 +134,7 @@
             "requiresSecretRedaction": true,
             "clients": [
                 "Capell\\Deployments\\Actions\\AuthorizeComposerRemovalAction",
+                "Capell\\Deployments\\Actions\\ConnectDeploymentAction",
                 "Capell\\Deployments\\Actions\\DisconnectDeploymentConnectionAction",
                 "Capell\\Deployments\\Actions\\PublishComposerRequirementAction",
                 "Capell\\Deployments\\Actions\\RefreshProviderTokenAction",
@@ -198,7 +199,7 @@
             },
             {
                 "question": "Can changes go in as a pull request instead of straight to the main branch?",
-                "answer": "Yes. When you connect, you choose a direct commit, a pull request you merge yourself or a pull request set to auto-merge once checks pass. Auto-merge works on GitHub and GitLab, while Bitbucket pull requests need manual merging."
+                "answer": "Yes. When you connect, you choose a pull request you merge yourself, which is the default, or a direct commit. Capell never merges by itself."
             },
             {
                 "question": "Does it work with a self-hosted Git server?",
@@ -206,6 +207,11 @@
             }
         ],
         "screenshots": [
+            {
+                "path": "docs/screenshots/deployments-close-up.webp",
+                "alt": "Connected GitHub repository with its default branch and an install policy of pull request and manual review.",
+                "caption": "Connect a repository and choose how carefully package changes reach it."
+            },
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",
                 "alt": "Marketplace card titled Deployments with the repository page in light and dark beside a three-step diagram",

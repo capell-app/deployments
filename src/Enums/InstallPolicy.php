@@ -12,12 +12,19 @@ enum InstallPolicy: string implements HasLabel
     case PullRequestAutoMerge = 'pr_auto_merge';
     case PullRequestManual = 'pr_manual_review';
 
+    /**
+     * The policies a person can choose, the default first. Merging by itself is not one of them: Capell changes
+     * composer.json only, and a merged change without its composer.lock stops the next deployment.
+     *
+     * @return list<self>
+     */
+    public static function offered(): array
+    {
+        return [self::PullRequestManual, self::DirectCommit];
+    }
+
     public function getLabel(): string
     {
-        return match ($this) {
-            self::DirectCommit => 'Direct commit (fastest)',
-            self::PullRequestAutoMerge => 'Pull request, auto-merge on green CI (recommended)',
-            self::PullRequestManual => 'Pull request, manual review (most cautious)',
-        };
+        return (string) __('capell-deployments::plugins.deployment_connection.install_policies.' . $this->value);
     }
 }

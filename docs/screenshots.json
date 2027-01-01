@@ -99,6 +99,47 @@
                     "selector": ".fi-sidebar.fi-sidebar-open"
                 }
             ]
+        },
+        {
+            "id": "deployments-close-up",
+            "title": "Close-up of the connected repository.",
+            "package": "deployments",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "/admin/deployments/deployment-connection",
+            "url": "/admin/deployments/deployment-connection",
+            "required": true,
+            "scenario": "admin-index",
+            "waitFor": "text=Recent publishes",
+            "requiredViewport": {
+                "width": 640,
+                "height": 1000
+            },
+            "colorSchemes": ["light"],
+            "closeUp": {
+                "selector": ".fi-section, section >> nth=0",
+                "width": 640,
+                "frame": {
+                    "ground": "navy",
+                    "part": {
+                        "x": 16,
+                        "y": 26,
+                        "width": 610,
+                        "height": 300
+                    },
+                    "focus": {
+                        "x": 28,
+                        "y": 40,
+                        "width": 592,
+                        "height": 58
+                    },
+                    "fade": ["bottom"],
+                    "zoom": 1.08
+                }
+            },
+            "useCase": "Someone choosing an extension sees the connected repository, large enough to read on a phone.",
+            "notes": "Leads the Marketplace gallery. The frame's part and focus are CSS pixels of the capture: look at the picture after a change to the screen.",
+            "screenshotPath": "packages/deployments/docs/screenshots/deployments-close-up.webp"
         }
     ]
 }

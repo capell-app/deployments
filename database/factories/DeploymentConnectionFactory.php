@@ -26,7 +26,7 @@ final class DeploymentConnectionFactory extends Factory
             'access_token_encrypted' => 'test-token',
             'refresh_token_encrypted' => null,
             'token_expires_at' => null,
-            'install_policy' => InstallPolicy::PullRequestAutoMerge,
+            'install_policy' => InstallPolicy::PullRequestManual,
             'metadata' => null,
             'is_active' => true,
         ];

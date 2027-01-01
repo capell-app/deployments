@@ -46,6 +46,7 @@ interface GitProviderContract
     /** The open pull request from this head branch, whatever its base branch. */
     public function findOpenPullRequestForBranch(DeploymentConnection $conn, string $headBranch): ?PullRequestData;
 
+    /** Capell does not call this: a person merges each pull request. */
     public function enableAutoMerge(DeploymentConnection $conn, int|string $pullRequestId): void;
 
     public function getPullRequest(DeploymentConnection $conn, int|string $pullRequestId): PullRequestData;

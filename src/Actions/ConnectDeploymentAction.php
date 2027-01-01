@@ -7,17 +7,23 @@ namespace Capell\Deployments\Actions;
 use Capell\Deployments\Enums\GitProviderType;
 use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Models\DeploymentConnection;
+use Capell\Deployments\Services\GitProvider\GitProviderFactory;
+use Capell\Deployments\Services\GitProvider\VerifiesDeploymentRepositoryIdentity;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * @method static DeploymentConnection run(GitProviderType $provider, string $repoOwner, string $repoName, string $accessToken, ?string $refreshToken = null, ?string $defaultBranch = 'main', InstallPolicy $installPolicy = InstallPolicy::PullRequestAutoMerge, ?int $expiresIn = null)
+ * @method static DeploymentConnection run(GitProviderType $provider, string $repoOwner, string $repoName, string $accessToken, ?string $refreshToken = null, ?string $defaultBranch = 'main', InstallPolicy $installPolicy = InstallPolicy::PullRequestManual, ?int $expiresIn = null)
  */
 final class ConnectDeploymentAction
 {
     use AsFake;
     use AsObject;
+
+    public function __construct(private readonly GitProviderFactory $factory) {}
 
     public function handle(
         GitProviderType $provider,
@@ -26,7 +32,7 @@ final class ConnectDeploymentAction
         string $accessToken,
         ?string $refreshToken = null,
         ?string $defaultBranch = 'main',
-        InstallPolicy $installPolicy = InstallPolicy::PullRequestAutoMerge,
+        InstallPolicy $installPolicy = InstallPolicy::PullRequestManual,
         ?int $expiresIn = null,
     ): DeploymentConnection {
         $connection = DeploymentConnection::query()->firstOrNew([
@@ -41,15 +47,39 @@ final class ConnectDeploymentAction
         // required at the database layer.
         $connection->forceFill([
             'default_branch' => $defaultBranch ?? 'main',
-            'install_policy' => $provider === GitProviderType::Bitbucket && $installPolicy === InstallPolicy::PullRequestAutoMerge
-                ? InstallPolicy::PullRequestManual
-                : $installPolicy,
+            'install_policy' => in_array($installPolicy, InstallPolicy::offered(), true) ? $installPolicy : InstallPolicy::PullRequestManual,
             'is_active' => true,
             'access_token_encrypted' => $accessToken,
             'refresh_token_encrypted' => $refreshToken,
             'token_expires_at' => $expiresIn === null ? null : CarbonImmutable::now()->addSeconds(max(1, $expiresIn)),
-        ])->save();
+        ]);
+
+        $this->assertHostKnowsRepository($connection);
+        $connection->save();
 
         return $connection;
+    }
+
+    /** A mistyped name would look connected until the first publish, so the host is asked before anything is stored. */
+    private function assertHostKnowsRepository(DeploymentConnection $connection): void
+    {
+        $provider = $this->factory->for($connection);
+
+        if (! $provider instanceof VerifiesDeploymentRepositoryIdentity) {
+            return;
+        }
+
+        try {
+            $known = $provider->repositoryIdentity($connection) !== null;
+        } catch (ConnectionException) {
+            $known = false;
+        }
+
+        if (! $known) {
+            throw ValidationException::withMessages(['repository' => __('capell-deployments::plugins.deployment_connection.repository_not_found', [
+                'provider' => $connection->provider->getLabel(),
+                'repo' => $connection->repoCoordinate(),
+            ])]);
+        }
     }
 }

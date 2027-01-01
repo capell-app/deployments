@@ -31,9 +31,7 @@ it('labels deployment enum choices', function (): void {
     expect(GitProviderType::GitHub->getLabel())->toBe('GitHub')
         ->and(GitProviderType::GitLab->getLabel())->toBe('GitLab')
         ->and(GitProviderType::Bitbucket->getLabel())->toBe('Bitbucket')
-        ->and(InstallPolicy::DirectCommit->getLabel())->toBe('Direct commit (fastest)')
-        ->and(InstallPolicy::PullRequestAutoMerge->getLabel())->toContain('auto-merge')
-        ->and(InstallPolicy::PullRequestManual->getLabel())->toContain('manual review');
+        ->and(array_map(static fn (InstallPolicy $policy): string => $policy->getLabel(), InstallPolicy::cases()))->each->not->toContain('capell-deployments::');
 });
 
 it('encrypts and decrypts nullable deployment strings', function (): void {

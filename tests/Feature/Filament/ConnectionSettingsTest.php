@@ -9,6 +9,7 @@ use Capell\Deployments\Filament\Pages\DeploymentConnectionPage;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Tests\Support\CreatesGlobalActor;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -28,10 +29,10 @@ it('saves an existing repository branch and policy without reconnecting', functi
         ->and($connection->access_token_encrypted)->toBe($token);
 });
 
-it('refuses invalid branches and unsupported Bitbucket auto merge without changing settings', function (): void {
+it('refuses invalid branches and merging without a person without changing settings', function (): void {
     Permission::findOrCreate('Manage:DeploymentConnectionPage', 'web');
     $this->actingAs($this->globalActorWith('Manage:DeploymentConnectionPage'));
-    $connection = DeploymentConnection::factory()->bitbucket()->create(['install_policy' => InstallPolicy::PullRequestManual]);
+    $connection = DeploymentConnection::factory()->github()->create(['install_policy' => InstallPolicy::PullRequestManual]);
     Livewire::test(DeploymentConnectionPage::class)
         ->set("connectionSettings.{$connection->id}.default_branch", '../main')
         ->call('saveConnectionSettings', $connection->id)->assertHasErrors("connectionSettings.{$connection->id}.default_branch")
@@ -39,7 +40,7 @@ it('refuses invalid branches and unsupported Bitbucket auto merge without changi
     Livewire::test(DeploymentConnectionPage::class)
         ->set("connectionSettings.{$connection->id}.install_policy", InstallPolicy::PullRequestAutoMerge->value)
         ->call('saveConnectionSettings', $connection->id)->assertHasErrors("connectionSettings.{$connection->id}.install_policy")
-        ->assertSee(__('capell-deployments::plugins.deployment_connection.bitbucket_manual_merge'));
+        ->assertSee(__('capell-deployments::plugins.deployment_connection.you_merge'));
     expect($connection->refresh()->default_branch)->toBe('main')
         ->and($connection->install_policy)->toBe(InstallPolicy::PullRequestManual);
 });
@@ -54,7 +55,16 @@ it('denies settings changes by read only viewers', function (): void {
     expect($connection->refresh()->default_branch)->toBe('main');
 });
 
-it('records the supported manual policy for newly connected Bitbucket repositories', function (): void {
-    $connection = ConnectDeploymentAction::run(GitProviderType::Bitbucket, 'owner', 'repo', 'token', installPolicy: InstallPolicy::PullRequestAutoMerge);
-    expect($connection->install_policy)->toBe(InstallPolicy::PullRequestManual);
-});
+it('opens a pull request for a person to merge unless a direct commit is chosen', function (InstallPolicy $chosen, InstallPolicy $stored): void {
+    Http::fake(['api.github.com/repos/owner/repo' => Http::response(['id' => 1, 'full_name' => 'owner/repo'])]);
+
+    $connection = ConnectDeploymentAction::run(GitProviderType::GitHub, 'owner', 'repo', 'token', installPolicy: $chosen);
+
+    expect($connection->install_policy)->toBe($stored)
+        ->and((new DeploymentConnectionPage)->installPolicy)->toBe(InstallPolicy::PullRequestManual->value)
+        ->and(array_keys((new DeploymentConnectionPage)->getInstallPolicyOptions()))->not->toContain(InstallPolicy::PullRequestAutoMerge->value);
+})->with([
+    'direct commit' => [InstallPolicy::DirectCommit, InstallPolicy::DirectCommit],
+    'pull request' => [InstallPolicy::PullRequestManual, InstallPolicy::PullRequestManual],
+    'merging by itself' => [InstallPolicy::PullRequestAutoMerge, InstallPolicy::PullRequestManual],
+]);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'deployment_connection' => [
         'actions_column' => 'Actions',
+        'cancel_failed' => 'Not cancelled: the Git host did not close the pull request. Try again, or close it there.',
         'cancel_publish' => 'Cancel',
         'cancel_publish_confirm' => 'Cancel this pending deployment publication pull request?',
         'connect_bitbucket' => 'Connect Bitbucket Repository',
@@ -18,7 +19,15 @@ return [
         'disconnected' => 'Deployment repository disconnected.',
         'save_settings' => 'Save branch and policy',
         'settings_saved' => 'Repository branch and install policy saved.',
-        'bitbucket_manual_merge' => 'Bitbucket pull requests need manual merging. Choose manual review or direct commit.',
+        'you_merge' => 'Capell opens the pull request and a person merges it. Choose one of the listed policies.',
+        'install_policy_help' => 'With a pull request, nothing reaches :branch until you merge it. Capell changes composer.json only: if your repository also keeps composer.lock, bring it up to date in the pull request before you merge.',
+        'install_policy_checks' => 'Capell reads the automatic checks of your repository. Without any, a change stays Pending and is then listed as “:status”, also when you have merged it.',
+        'install_policies' => [
+            'direct_commit' => 'Direct commit: Capell writes to the branch itself',
+            'pr_auto_merge' => 'Pull request, you merge it',
+            'pr_manual_review' => 'Pull request, you merge it',
+        ],
+        'repository_not_found' => ':provider does not show :repo to this account, so nothing was connected. Check the owner, the name and your access, then connect again.',
         'install_policy_label' => 'Install policy',
         'default_branch_label' => 'Default branch',
         'branch_invalid' => 'Enter a valid branch name, such as main or release/1.x.',
@@ -29,7 +38,7 @@ return [
         'oauth_connected' => ':provider connected successfully.',
         'oauth_failed' => ':provider OAuth failed. Check client credentials.',
         'oauth_invalid_state' => 'OAuth session validation failed. Please start the connection again.',
-        'oauth_missing_code' => 'OAuth error: missing code parameter.',
+        'oauth_missing_code' => 'The sign-in stopped before the repository was connected. Start the connection again.',
         'provider_not_configured' => ':provider OAuth is not configured.',
         'publish_cancelled' => 'Deployment publication cancelled.',
         'publish_lock_busy' => 'Another publish to this repository is still running. Try again when it finishes.',

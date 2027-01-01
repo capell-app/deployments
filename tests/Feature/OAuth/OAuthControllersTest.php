@@ -11,6 +11,7 @@ use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Tests\Support\CreatesGlobalActor;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Notifications\Notification;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -68,6 +69,7 @@ it('connects github only after oauth state validation passes', function (): void
                 'id' => 123,
                 'login' => 'capell-owner',
             ]),
+            'https://api.github.com/repos/capell-owner/capell-app' => Http::response(['id' => 1, 'full_name' => 'capell-owner/capell-app']),
             default => Http::response([], 404),
         };
     });
@@ -83,7 +85,7 @@ it('connects github only after oauth state validation passes', function (): void
         'repo_owner' => 'capell-owner',
         'repo_name' => 'capell-app',
     ])->exists())->toBeTrue()
-        ->and($timeouts)->toBe([7, 7]);
+        ->and($timeouts)->toBe([7, 7, 3]);
 });
 
 it('connects gitlab after oauth state validation passes', function (): void {
@@ -104,6 +106,7 @@ it('connects gitlab after oauth state validation passes', function (): void {
                 'id' => 456,
                 'username' => 'gitlab-owner',
             ]),
+            'https://gitlab.com/api/v4/projects/capell-group%2Fplatform%2Fcapell-app' => Http::response(['id' => 1, 'path_with_namespace' => 'capell-group/platform/capell-app']),
             default => Http::response([], 404),
         };
     });
@@ -122,7 +125,7 @@ it('connects gitlab after oauth state validation passes', function (): void {
 
     expect($connection)->not->toBeNull()
         ->and($connection?->token_expires_at)->not->toBeNull()
-        ->and($timeouts)->toBe([8, 8]);
+        ->and($timeouts)->toBe([8, 8, 3]);
 });
 
 it('connects bitbucket after oauth state validation passes', function (): void {
@@ -143,6 +146,7 @@ it('connects bitbucket after oauth state validation passes', function (): void {
                 'account_id' => 'bitbucket-account-id',
                 'username' => 'bitbucket-owner',
             ]),
+            'https://api.bitbucket.org/2.0/repositories/capell-workspace/capell-app' => Http::response(['uuid' => '{0f5c7a52-6a1e-4a53-9f3e-0d8f0a3c1b2e}', 'full_name' => 'capell-workspace/capell-app']),
             default => Http::response([], 404),
         };
     });
@@ -161,7 +165,7 @@ it('connects bitbucket after oauth state validation passes', function (): void {
 
     expect($connection)->not->toBeNull()
         ->and($connection?->token_expires_at)->not->toBeNull()
-        ->and($timeouts)->toBe([9, 9]);
+        ->and($timeouts)->toBe([9, 9, 3]);
 });
 
 it('redirects safely when github oauth token exchange times out', function (): void {
@@ -296,6 +300,7 @@ it('connects the repository on the branch chosen before the oauth round trip', f
     Http::fake([
         'https://github.com/login/oauth/access_token' => Http::response(['access_token' => 'github-access-token']),
         'https://api.github.com/user' => Http::response(['id' => 123, 'login' => 'capell-owner']),
+        'https://api.github.com/repos/capell-owner/capell-app' => Http::response(['id' => 1, 'full_name' => 'capell-owner/capell-app']),
     ]);
 
     $this->get(route('capell-deployments.oauth.github', ['code' => 'github-code', 'state' => $state]))
@@ -304,7 +309,7 @@ it('connects the repository on the branch chosen before the oauth round trip', f
     expect(DeploymentConnection::query()->where('repo_name', 'capell-app')->value('default_branch'))->toBe('release/1.x');
 });
 
-it('lets Capell\'s owner finish connecting inside an application\'s own panel, and nobody by a role of the application', function (): void {
+it("lets Capell's owner finish connecting inside an application's own panel, and nobody by a role of the application", function (): void {
     config(['capell.install.mode' => 'embedded']);
     $owner = User::factory()->create();
     resolve(UserAccess::class)->assignGlobally($owner, 'administrator');
@@ -313,3 +318,29 @@ it('lets Capell\'s owner finish connecting inside an application\'s own panel, a
     $this->get(route('capell-deployments.oauth.github', ['code' => 'c', 'state' => 'forged-state']))->assertForbidden();
     $this->actingAs($owner)->get(route('capell-deployments.oauth.github', ['code' => 'c', 'state' => 'forged-state']))->assertSessionHasErrors();
 });
+
+it('brings a person who stopped the sign-in back to Capell and says so', function (GitProviderType $provider): void {
+    $state = CreateOAuthStateAction::run($provider, 'acme', 'app');
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, ['error' => 'access_denied', 'state' => $state]), ['Referer' => 'https://github.com/'])
+        ->assertRedirect(DeploymentConnectionPage::getUrl());
+
+    Notification::assertNotified(__('capell-deployments::plugins.deployment_connection.oauth_missing_code'));
+})->with('deployment OAuth providers');
+
+it('connects nothing when the Git host does not know the repository', function (GitProviderType $provider): void {
+    Http::fake(static fn (ClientRequest $request): PromiseInterface => match (true) {
+        str_contains($request->url(), 'token') => Http::response(['access_token' => 'valid-token']),
+        str_ends_with($request->url(), '/user') => Http::response(['id' => 1, 'account_id' => 'one']),
+        default => Http::response([], 404),
+    });
+    $state = CreateOAuthStateAction::run($provider, 'acme', 'mistyped');
+
+    $this->get(route('capell-deployments.oauth.' . $provider->value, ['code' => 'code', 'state' => $state]))
+        ->assertRedirect(DeploymentConnectionPage::getUrl());
+
+    Notification::assertNotified(__('capell-deployments::plugins.deployment_connection.repository_not_found', [
+        'provider' => $provider->getLabel(), 'repo' => 'acme/mistyped',
+    ]));
+    expect(DeploymentConnection::query()->count())->toBe(0);
+})->with('deployment OAuth providers');

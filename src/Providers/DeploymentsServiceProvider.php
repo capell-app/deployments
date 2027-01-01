@@ -53,7 +53,8 @@ final class DeploymentsServiceProvider extends AbstractPackageServiceProvider
             ->hasMigration('2026_07_12_000001_create_deployment_publication_authorizations_table')
             ->hasMigration('2026_10_22_000001_add_check_evidence_version_to_deployment_publications')
             ->hasMigration('2026_11_21_000001_add_marketplace_install_attempt_to_deployment_publications')
-            ->hasMigration('2026_12_06_000001_shorten_prefixed_deployments_index_names');
+            ->hasMigration('2026_12_06_000001_shorten_prefixed_deployments_index_names')
+            ->hasMigration('2026_12_30_000001_open_pull_requests_by_default_in_deployments');
     }
 
     #[Override]

@@ -47,7 +47,7 @@ final class ConsumeOAuthStateAction
 
         $installPolicyValue = $payload['install_policy'] ?? null;
         $installPolicy = (is_string($installPolicyValue) ? InstallPolicy::tryFrom($installPolicyValue) : null)
-            ?? InstallPolicy::PullRequestAutoMerge;
+            ?? InstallPolicy::PullRequestManual;
 
         $defaultBranch = $payload['default_branch'] ?? null;
 

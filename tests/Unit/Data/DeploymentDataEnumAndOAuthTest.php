@@ -6,7 +6,6 @@ use Capell\Deployments\Actions\OAuth\ConsumeOAuthStateAction;
 use Capell\Deployments\Actions\OAuth\CreateOAuthStateAction;
 use Capell\Deployments\Data\PublishComposerChangeResultData;
 use Capell\Deployments\Enums\GitProviderType;
-use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Health\DeploymentsHealthCheck;
 
 it('creates one-time OAuth states per provider', function (): void {
@@ -70,10 +69,7 @@ it('defines deployment enum labels and health metadata', function (): void {
     expect(DeploymentsHealthCheck::compatibleCapellApiVersion())->toBe('^1.0')
         ->and(GitProviderType::GitHub->getLabel())->toBe('GitHub')
         ->and(GitProviderType::GitLab->getLabel())->toBe('GitLab')
-        ->and(GitProviderType::Bitbucket->getLabel())->toBe('Bitbucket')
-        ->and(InstallPolicy::DirectCommit->getLabel())->toBe('Direct commit (fastest)')
-        ->and(InstallPolicy::PullRequestAutoMerge->getLabel())->toBe('Pull request, auto-merge on green CI (recommended)')
-        ->and(InstallPolicy::PullRequestManual->getLabel())->toBe('Pull request, manual review (most cautious)');
+        ->and(GitProviderType::Bitbucket->getLabel())->toBe('Bitbucket');
 });
 
 it('restores publication results serialised before requirement previews were introduced', function (): void {

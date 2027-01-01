@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Deployments\Actions;
 
-use Capell\Deployments\Enums\GitProviderType;
-use Capell\Deployments\Enums\InstallPolicy;
 use Capell\Deployments\Models\DeploymentConnection;
 use Capell\Deployments\Models\DeploymentPublication;
 use Capell\Deployments\Services\GitProvider\GitProviderFactory;
@@ -34,20 +32,6 @@ final class RefreshDeploymentPublicationStatusAction
 
         $provider = $this->factory->for($connection);
         $status = $provider->getDeployStatus($connection, $commitSha);
-
-        if ($status === 'success'
-            && $connection->is_active
-            && $connection->provider !== GitProviderType::Bitbucket
-            && $connection->install_policy === InstallPolicy::PullRequestAutoMerge
-            && $publication->pull_request_id !== null) {
-            // Never enable a newer PR head using evidence for an older publication.
-            $pullRequest = $provider->getPullRequest($connection, $publication->pull_request_id);
-            if ($pullRequest->state === 'open' && ! $pullRequest->merged
-                && $pullRequest->headSha === $commitSha
-                && $pullRequest->baseBranch === $connection->default_branch) {
-                $provider->enableAutoMerge($connection, $publication->pull_request_id);
-            }
-        }
 
         if ($status === 'pending' && $this->pendingTooLong($publication)) {
             $status = 'timed_out';
